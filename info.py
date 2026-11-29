@@ -208,6 +208,13 @@ BAD_WORDS = {
     "villa",
     "tg",
     "original"
+    "ExtraF"
+    "HDH"
+    "CineVood"
+    "ADDYRIPS"
+    "mkvCinemas"
+    "XDMovies"
+    "PrimeXOfficial"
     
 } # Set of bad words to filter out
    
