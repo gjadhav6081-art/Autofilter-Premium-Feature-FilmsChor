@@ -4,6 +4,7 @@
 # ─────────────────────────────────────────────
 import os
 import re, sys
+import html
 import json
 import base64
 import logging
@@ -29,6 +30,27 @@ import time
 
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
+
+
+def _filmschor_filename(filename):
+    """Add FilmsChor before the extension without changing the stored Telegram file."""
+    filename = str(filename or "").strip()
+    if not filename:
+        return "FilmsChor"
+    stem, extension = os.path.splitext(filename)
+    if re.search(r"(?i)(?:^|\\s)FilmsChor$", stem):
+        return filename
+    return f"{stem} FilmsChor{extension}" if extension else f"{filename} FilmsChor"
+
+
+def _ensure_filmschor_caption(caption, filename):
+    """Keep the existing caption and ensure the branded filename is visible in it."""
+    branded_name = _filmschor_filename(filename)
+    caption = str(caption or "").strip()
+    if branded_name.casefold() not in caption.casefold():
+        filename_line = f"<code>{html.escape(branded_name)}</code>"
+        caption = f"{caption}\\n\\n{filename_line}" if caption else filename_line
+    return caption
 
 TIMEZONE = "Asia/Kolkata"
 BATCH_FILES = {}
@@ -437,7 +459,7 @@ async def start(client, message):
                 file_id = file.file_id
                 files_ = await get_file_details(file_id)
                 files1 = files_[0]
-                title = clean_filename(files1.file_name)
+                title = _filmschor_filename(clean_filename(files1.file_name))
                 size = get_size(files1.file_size)
                 f_caption = files1.caption
                 settings = await get_settings(int(grp_id))
@@ -449,7 +471,8 @@ async def start(client, message):
                         logger.exception(e)
                         f_caption = f_caption
                 if f_caption is None:
-                    f_caption = f"{clean_filename(files1.file_name)}"
+                    f_caption = title
+                f_caption = _ensure_filmschor_caption(f_caption, title)
                 
                 if STREAM_MODE and not PREMIUM_STREAM_MODE:
                     
@@ -523,7 +546,7 @@ async def start(client, message):
 
             filetype = msg.media
             file = getattr(msg, filetype.value)
-            title = clean_filename(file.file_name)
+            title = _filmschor_filename(clean_filename(file.file_name))
             size=get_size(file.file_size)
             f_caption = f"<code>{title}</code>"
             settings = await get_settings(int(grp_id))
@@ -533,6 +556,7 @@ async def start(client, message):
                     f_caption=ROAROIC_CAPTION.format(file_name= '' if title is None else title, file_size='' if size is None else size, file_caption='')
                 except:
                     return
+            f_caption = _ensure_filmschor_caption(f_caption, title)
             await msg.edit_caption(
                 f_caption,
                 reply_markup=InlineKeyboardMarkup(btn)
@@ -550,7 +574,7 @@ async def start(client, message):
         return await message.reply('ɴᴏ ꜱᴜᴄʜ ꜰɪʟᴇ ᴇxɪꜱᴛꜱ !')
     
     files = files_[0]
-    title = clean_filename(files.file_name)
+    title = _filmschor_filename(clean_filename(files.file_name))
     size = get_size(files.file_size)
     f_caption = files.caption
     settings = await get_settings(int(grp_id))            
@@ -563,7 +587,8 @@ async def start(client, message):
             f_caption = f_caption
 
     if f_caption is None:
-        f_caption = clean_filename(files.file_name)
+        f_caption = title
+    f_caption = _ensure_filmschor_caption(f_caption, title)
     
     if STREAM_MODE and not PREMIUM_STREAM_MODE:
         btn = [
