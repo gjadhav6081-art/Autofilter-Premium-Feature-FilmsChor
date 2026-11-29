@@ -43,7 +43,7 @@ def _filmschor_filename(filename):
     # clean_filename() may turn ".mkv" into a trailing " mkv" token.
     # Restore that extension so the visible name becomes "Title FilmsChor.mkv".
     if not extension:
-        match = re.search(r"\\s+([a-zA-Z0-9]{2,5})$", filename)
+        match = re.search(r"\s+([a-zA-Z0-9]{2,5})$", filename)
         if match and match.group(1).casefold() in {
             "mkv", "mp4", "avi", "mov", "m4v", "webm", "mpg", "mpeg",
             "ts", "m2ts", "wmv", "flv", "3gp", "ogv"
