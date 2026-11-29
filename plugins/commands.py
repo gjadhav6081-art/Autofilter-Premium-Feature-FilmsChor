@@ -33,13 +33,26 @@ logger = logging.getLogger(__name__)
 
 
 def _filmschor_filename(filename):
-    """Add FilmsChor before the extension without changing the stored Telegram file."""
+    """Add FilmsChor immediately before the file extension in the displayed filename."""
     filename = str(filename or "").strip()
     if not filename:
         return "FilmsChor"
+
     stem, extension = os.path.splitext(filename)
+
+    # clean_filename() may turn ".mkv" into a trailing " mkv" token.
+    # Restore that extension so the visible name becomes "Title FilmsChor.mkv".
+    if not extension:
+        match = re.search(r"\\s+([a-zA-Z0-9]{2,5})$", filename)
+        if match and match.group(1).casefold() in {
+            "mkv", "mp4", "avi", "mov", "m4v", "webm", "mpg", "mpeg",
+            "ts", "m2ts", "wmv", "flv", "3gp", "ogv"
+        }:
+            stem = filename[:match.start()]
+            extension = "." + match.group(1)
+
     if stem.casefold() == "filmschor" or stem.casefold().endswith(" filmschor"):
-        return filename
+        return f"{stem}{extension}" if extension else stem
     return f"{stem} FilmsChor{extension}" if extension else f"{filename} FilmsChor"
 
 
