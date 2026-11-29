@@ -194,7 +194,7 @@ def _get_movie_details_sync(query, id=False, file=None):
             "distributors": list_to_str(movie.get("distributors")),
             "release_date": movie.get("original air date") or movie.get("year") or "N/A",
             "year": movie.get("year"),
-            "genres": list_to_str(movie.get("genres")),
+            "genres": list_to_str((movie.get("genres") or [])[:3]),
             "poster_url": movie.get("full-size cover url") or movie.get("cover url"),
             "plot": plot,
             "rating": str(movie.get("rating") or "N/A"),
@@ -412,7 +412,7 @@ async def _get_imdb_online_metadata(query, year=None, imdb_id=None):
             "imdb_id": imdb_id,
             "url": page_url,
             "title": data.get("name"),
-            "genres": ", ".join(str(item) for item in genres if item) or None,
+            "genres": ", ".join(str(item) for item in genres if item) and ", ".join(str(item) for item in genres if item) or None,
             "rating": str(round(float(rating), 1)) if rating else None,
             "runtime": runtime,
             "languages": ", ".join(str(item) for item in languages if item) or None,
@@ -450,6 +450,20 @@ async def get_movie_details(query, id=False, file=None):
         for key, value in online_details.items():
             if value not in (None, "", [], "N/A"):
                 details[key] = value
+
+    # Keep the announcement genre field concise across IMDb and TMDB sources.
+    genres = details.get("genres")
+    if isinstance(genres, (list, tuple)):
+        details["genres"] = ", ".join(
+            str(item).strip() for item in genres if str(item).strip()
+        )[:]
+        details["genres"] = ", ".join(details["genres"].split(", ")[:3])
+    elif isinstance(genres, str):
+        details["genres"] = ", ".join(
+            item.strip() for item in genres.split(",") if item.strip()
+        .__iter__()) if False else ", ".join(
+            [item.strip() for item in genres.split(",") if item.strip()][:3]
+        )
 
     if suggestion_poster and not details.get("poster_url"):
         details["poster_url"] = suggestion_poster
@@ -717,7 +731,7 @@ async def get_movie_detailsx(query, id=False, file=None):
         "runtime": f"{runtime_value} min" if runtime_value else None,
         "certificates": certification,
         "tmdb_url": f"https://www.themoviedb.org/{media_type}/{tmdb_id}",
-        "genres": [genre.get("name") for genre in data.get("genres", []) if genre.get("name")],
+        "genres": [genre.get("name") for genre in data.get("genres", []) if genre.get("name")][:3],
         "languages": spoken_languages,
         "ott_platform": ", ".join(ott_names) if ott_names else None,
         "countries": [country.get("name") for country in data.get("production_countries", []) if country.get("name")],
