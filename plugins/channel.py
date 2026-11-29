@@ -83,10 +83,12 @@ QUALITY_PATTERN = re.compile(
     re.IGNORECASE
 )
 YEAR_PATTERN = re.compile(r"(?<![A-Za-z0-9])(?:19|20)\d{2}(?![A-Za-z0-9])")
-RANGE_REGEX = re.compile(r'\bS(\d{1,2})[^\w\n\r]*E(?:p(?:isode)?)?0*(\d{1,2})\s*(?:to|-)\s*(?:E(?:p(?:isode)?)?)?0*(\d{1,2})',re.IGNORECASE)
+RANGE_REGEX = re.compile(r'\bS(\d{1,2})[^\w\n\r]*E(?:p(?:isode)?)?0*(\d{1,3})\s*(?:to|[-–])\s*(?:S\d{1,2}[^\w\n\r]*)?E(?:p(?:isode)?)?0*(\d{1,3})', re.IGNORECASE)
 SINGLE_REGEX = re.compile(r'\bS(\d{1,2})[^\w\n\r]*E(?:p(?:isode)?)?0*(\d{1,3})', re.IGNORECASE)
-NAMED_REGEX = re.compile(r'Season\s*0*(\d{1,2})[\s\-,:]*Ep(?:isode)?\s*0*(\d{1,3})', re.IGNORECASE)
-EP_ONLY_RANGE = re.compile(r'\b(?:EP|Episode)0*(\d{1,3})\s*-\s*0*(\d{1,3})\b',re.IGNORECASE)
+NAMED_REGEX = re.compile(r'\bSeason\s*0*(\d{1,2})[\s\-,:]*Ep(?:isode)?\s*0*(\d{1,3})', re.IGNORECASE)
+X_EPISODE_REGEX = re.compile(r'\b(\d{1,2})\s*[xX]\s*(\d{1,3})\b')
+EP_ONLY_RANGE = re.compile(r'\b(?:EP|Episode)\s*0*(\d{1,3})\s*[-–]\s*0*(\d{1,3})\b', re.IGNORECASE)
+EP_ONLY_SINGLE = re.compile(r'\b(?:EP|Episode)\s*0*(\d{1,3})\b', re.IGNORECASE)
 
 
 MEDIA_FILTER = filters.document | filters.video | filters.audio
@@ -195,16 +197,17 @@ def extract_languages(filename: str, caption: str = "") -> str:
     return ", ".join(sorted(found)) if found else "N/A"
 
 def extract_season_episode(filename: str) -> Tuple[Optional[int], Optional[str]]:
-    if m := EP_ONLY_RANGE.search(filename):
+    """Detect common season/episode formats in filenames and captions."""
+    source = str(filename or "")
+    if m := RANGE_REGEX.search(source):
+        return int(m.group(1)), f"{int(m.group(2))}-{int(m.group(3))}"
+    for pattern in (SINGLE_REGEX, NAMED_REGEX, X_EPISODE_REGEX):
+        if m := pattern.search(source):
+            return int(m.group(1)), str(int(m.group(2)))
+    if m := EP_ONLY_RANGE.search(source):
         return 1, f"{int(m.group(1))}-{int(m.group(2))}"
-    for pattern in (RANGE_REGEX, SINGLE_REGEX, NAMED_REGEX):
-        if m := pattern.search(filename):
-            season = int(m.group(1))
-            if pattern == RANGE_REGEX:
-                ep = f"{m.group(2)}-{m.group(3)}"
-            else:
-                ep = m.group(2)
-            return season, ep
+    if m := EP_ONLY_SINGLE.search(source):
+        return 1, str(int(m.group(1)))
     return None, None
 
 def schedule_update(bot, base_name, delay=5):
@@ -231,10 +234,10 @@ def extract_media_info(filename: str, caption: str):
 
     language = extract_languages(filename, caption_clean)
 
-    season, episode = extract_season_episode(filename)
+    season, episode = extract_season_episode(unified)
     if season is not None:
         tag = "#SERIES"
-        if m := (RANGE_REGEX.search(filename) or SINGLE_REGEX.search(filename) or NAMED_REGEX.search(filename) or EP_ONLY_RANGE.search(filename)):
+        if m := (RANGE_REGEX.search(unified) or SINGLE_REGEX.search(unified) or NAMED_REGEX.search(unified) or X_EPISODE_REGEX.search(unified) or EP_ONLY_RANGE.search(unified) or EP_ONLY_SINGLE.search(unified)):
             match_str = m.group(0)
             start_idx = filename.lower().find(match_str.lower())
             end_idx = start_idx + len(match_str)
