@@ -635,20 +635,50 @@ async def get_movie_detailsx(query, id=False, file=None):
         if language.get("english_name") or language.get("name")
     ]
 
-    # Show only actual streaming/subscription services in India.
-    # Rent/buy marketplaces such as YouTube Movies are not OTT subscriptions
-    # and must not be shown as the title's OTT platform.
+    # Show India streaming providers once each. TMDB can list the same service
+    # in multiple monetization categories (including ad-supported variants).
+    # Keep the platform name, but never append labels such as "Free with Ads".
     provider_results = (watch_data or {}).get("results") or {}
     providers = provider_results.get("IN") or {}
-    ott_names = sorted({
-        provider.get("provider_name")
-        for category in ("flatrate", "free", "ads")
-        for provider in providers.get(category, [])
-        if provider.get("provider_name")
-        and provider.get("provider_name").strip().lower() not in {
-            "youtube", "youtube movies", "google play movies"
-        }
-    })
+    ott_name_map = {}
+    for category in ("flatrate", "free", "ads"):
+        for provider in providers.get(category, []):
+            provider_name = str(provider.get("provider_name") or "").strip()
+            if not provider_name:
+                continue
+
+            provider_id = provider.get("provider_id")
+            normalized_name = provider_name.casefold()
+
+            # Amazon's separate TMDB entries are variants of the same two
+            # India-facing services. Avoid repeating "Amazon" in the display.
+            if provider_id == 1898 or "amazon mx player" in normalized_name:
+                display_name = "Amazon MX Player"
+            elif provider_id in (9, 119, 613, 2100) or (
+                "amazon prime video" in normalized_name
+            ):
+                display_name = "Prime Video"
+            else:
+                display_name = re.sub(
+                    r"\\s+(?:free\\s+)?with\\s+ads$",
+                    "",
+                    provider_name,
+                    flags=re.IGNORECASE
+                ).strip()
+                display_name = re.sub(
+                    r"\\s+free\\s+with\\s+ads$",
+                    "",
+                    display_name,
+                    flags=re.IGNORECASE
+                ).strip()
+
+            if display_name.casefold() in {
+                "youtube", "youtube movies", "google play movies"
+            }:
+                continue
+            ott_name_map.setdefault(display_name.casefold(), display_name)
+
+    ott_names = sorted(ott_name_map.values(), key=str.casefold)
     if not providers:
         logger.info("TMDB has no India watch-provider data for %r", raw_query)
     elif not ott_names:
