@@ -456,12 +456,11 @@ async def get_movie_details(query, id=False, file=None):
     if isinstance(genres, (list, tuple)):
         details["genres"] = ", ".join(
             str(item).strip() for item in genres if str(item).strip()
-        )[:]
-        details["genres"] = ", ".join(details["genres"].split(", ")[:3])
+        .__iter__()) if False else ", ".join(
+            [str(item).strip() for item in genres if str(item).strip()][:3]
+        )
     elif isinstance(genres, str):
         details["genres"] = ", ".join(
-            item.strip() for item in genres.split(",") if item.strip()
-        .__iter__()) if False else ", ".join(
             [item.strip() for item in genres.split(",") if item.strip()][:3]
         )
 
