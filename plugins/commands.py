@@ -38,7 +38,7 @@ def _filmschor_filename(filename):
     if not filename:
         return "FilmsChor"
     stem, extension = os.path.splitext(filename)
-    if re.search(r"(?i)(?:^|\\s)FilmsChor$", stem):
+    if stem.casefold() == "filmschor" or stem.casefold().endswith(" filmschor"):
         return filename
     return f"{stem} FilmsChor{extension}" if extension else f"{filename} FilmsChor"
 
@@ -49,7 +49,7 @@ def _ensure_filmschor_caption(caption, filename):
     caption = str(caption or "").strip()
     if branded_name.casefold() not in caption.casefold():
         filename_line = f"<code>{html.escape(branded_name)}</code>"
-        caption = f"{caption}\\n\\n{filename_line}" if caption else filename_line
+        caption = f"{caption}\n\n{filename_line}" if caption else filename_line
     return caption
 
 TIMEZONE = "Asia/Kolkata"
