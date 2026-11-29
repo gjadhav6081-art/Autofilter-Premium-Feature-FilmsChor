@@ -769,7 +769,6 @@ async def _update_movie_message_locked(bot, base_name):
             return
         except MessageNotModified:
             await set_red_get_files_button(message_id, base_name)
-            asyncio.create_task(reapply_red_get_files_button_later(message_id, base_name))
             return
         except MessageIdInvalid:
             logger.warning(
