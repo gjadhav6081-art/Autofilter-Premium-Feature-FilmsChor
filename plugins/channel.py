@@ -576,6 +576,10 @@ async def set_red_get_files_button(message_id, base_name, retries=3):
                         "Red GET FILES attempt %s/%s failed for %s: HTTP %s - %s",
                         attempt, retries, message_id, response.status, result
                     )
+                    if response.status == 429:
+                        retry_after = int((result.get("parameters") or {}).get("retry_after") or 6)
+                        await asyncio.sleep(max(retry_after, 1) + 1)
+                        continue
         except Exception:
             logger.exception(
                 "Red GET FILES attempt %s/%s raised an error for announcement %s",
@@ -583,7 +587,7 @@ async def set_red_get_files_button(message_id, base_name, retries=3):
             )
 
         if attempt < retries:
-            await asyncio.sleep(attempt * 2)
+            await asyncio.sleep(2)
 
     logger.error("Could not confirm red GET FILES button after %s attempts for %s", retries, message_id)
     return False
@@ -661,7 +665,6 @@ async def send_movie_update(bot, base_name):
                 {"$set": {"message_id": msg.id, "is_photo": is_photo}}
             )
             await set_red_get_files_button(msg.id, base_name)
-            asyncio.create_task(reapply_red_get_files_button_later(msg.id, base_name))
             # Audit the saved data after the first post is visible, then edit that post.
             asyncio.create_task(verify_movie_post_after_send(bot, base_name))
             return msg
@@ -673,7 +676,7 @@ async def send_movie_update(bot, base_name):
             break
     return None
 
-async def update_movie_message(bot, base_name):
+async def _update_movie_message_locked(bot, base_name):
     try:
         movie_doc = await db.movie_updates.find_one({"_id": base_name})
         if not movie_doc:
@@ -728,7 +731,6 @@ async def update_movie_message(bot, base_name):
                     reply_markup=buttons
                 )
                 await set_red_get_files_button(message_id, base_name)
-                asyncio.create_task(reapply_red_get_files_button_later(message_id, base_name))
             else:
                 # Telegram cannot turn a text message into a photo by editing it.
                 # Upgrade legacy text-only announcements by sending the photo first,
@@ -762,7 +764,6 @@ async def update_movie_message(bot, base_name):
                     {"$set": {"message_id": new_msg.id, "is_photo": True}}
                 )
                 await set_red_get_files_button(new_msg.id, base_name)
-                asyncio.create_task(reapply_red_get_files_button_later(new_msg.id, base_name))
                 # Keep the old text-only announcement in channel history.
                 # The database now points to the new photo announcement.
             return
@@ -793,6 +794,12 @@ async def update_movie_message(bot, base_name):
             return
     except Exception as e:
         logger.error(f"Failed to update movie message: {e}")
+
+
+async def update_movie_message(bot, base_name):
+    """Serialize all announcement sends/edits for one movie to prevent duplicate posts."""
+    async with locks[base_name]:
+        await _update_movie_message_locked(bot, base_name)
 
 
 async def verify_movie_post_after_send(bot, base_name):
