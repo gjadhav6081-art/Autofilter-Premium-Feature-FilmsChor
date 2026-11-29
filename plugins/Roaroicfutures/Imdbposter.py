@@ -660,13 +660,13 @@ async def get_movie_detailsx(query, id=False, file=None):
                 display_name = "Prime Video"
             else:
                 display_name = re.sub(
-                    r"\\s+(?:free\\s+)?with\\s+ads$",
+                    r"\s+(?:free\s+)?with\s+ads$",
                     "",
                     provider_name,
                     flags=re.IGNORECASE
                 ).strip()
                 display_name = re.sub(
-                    r"\\s+free\\s+with\\s+ads$",
+                    r"\s+free\s+with\s+ads$",
                     "",
                     display_name,
                     flags=re.IGNORECASE
