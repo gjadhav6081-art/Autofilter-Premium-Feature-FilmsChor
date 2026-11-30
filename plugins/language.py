@@ -64,6 +64,10 @@ _EXTRA_UI_LABELS = {
  "ne":{"update_channel":"अपडेट च्यानल","main_channel":"मुख्य च्यानल","movie_group":"चलचित्र समूह","search_group":"खोज समूह","upi":"यूपीआई","send_payment":"भुक्तानी स्क्रिनसट पठाउनुहोस्","admin":"एडमिन"}
 }
 
+_EXTRA_UI_LABELS.setdefault("en", {})["content_admin"] = "ᴄᴏɴᴛᴇɴᴛ ᴀᴅᴍɪɴ"
+_EXTRA_UI_LABELS.setdefault("hi", {})["content_admin"] = "कंटेंट एडमिन"
+_EXTRA_UI_LABELS.setdefault("hl", {})["content_admin"] = "CONTENT ADMIN"
+
 async def _ui_label(user_id, key):
     try:
         code = await db.get_language(user_id) or "en"
@@ -94,7 +98,7 @@ async def _show_language_picker(message, user_id):
     code = await db.get_language(user_id) or "en"
     lang = LANGUAGES.get(code, LANGUAGES["en"])
     await message.reply_text(
-        f"<b>{lang[1]}</b>\\n\\n{lang[2]}",
+        f"<b>{lang[1]}</b>\n\n{lang[2]}",
         reply_markup=_language_keyboard(user_id),
         parse_mode=enums.ParseMode.HTML
     )
