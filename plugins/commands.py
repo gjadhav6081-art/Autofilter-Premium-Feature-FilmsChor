@@ -24,6 +24,7 @@ from database.ia_filterdb import Media, Media2, get_file_details, unpack_new_fil
 from database.users_chats_db import db
 from info import *
 from utils import get_settings, save_group_settings, is_subscribed, is_req_subscribed, get_size, get_shortlink, is_check_admin, temp, get_readable_time, get_time, generate_settings_text, log_error, clean_filename
+from plugins.language import _show_language_picker, _send_language_home
 import time
 
 
@@ -197,77 +198,19 @@ async def start(client, message):
         await db.add_user(message.from_user.id, message.from_user.first_name)
         await client.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(message.from_user.id, message.from_user.mention))
     if len(message.command) != 2:
-        buttons = [[
-                    InlineKeyboardButton('✧ Cʜᴀɴɴᴇʟ ✧', callback_data='channel'),
-                    InlineKeyboardButton('✧ Gʀᴏᴜᴘ ✧', callback_data='ɢʀᴏᴜᴘ')
-                ],[
-                    InlineKeyboardButton('✧ Hᴇʟᴘ ✧', callback_data='help'),
-                    InlineKeyboardButton('✧ Aʙᴏᴜᴛ Mᴇ ✧', callback_data='about')
-                ],[
-                    InlineKeyboardButton('✧ Tʀᴇɴᴅɪɴɢ ✧', callback_data="topsearch"),
-                    InlineKeyboardButton('✧ Pʀᴇᴍɪᴜᴍ ✧', callback_data="premium_info"),
-                ],[
-                    InlineKeyboardButton('✧ Cᴏɴᴛᴇɴᴛ Aᴅᴍɪɴ ✧', callback_data='ct:start')
-                ]]
-        if message.from_user.id in ADMINS:
-            buttons.append([InlineKeyboardButton('👑 ᴀᴅᴍɪɴ ᴘᴀɴᴇʟ 👑', callback_data='ap:home')])
-        reply_markup = InlineKeyboardMarkup(buttons)
-        current_time = datetime.now(pytz.timezone(TIMEZONE))
-        curr_time = current_time.hour        
-        if curr_time < 12:
-            gtxt = "ɢᴏᴏᴅ ᴍᴏʀɴɪɴɢ 🌞" 
-        elif curr_time < 17:
-            gtxt = "ɢᴏᴏᴅ ᴀғᴛᴇʀɴᴏᴏɴ 🌓" 
-        elif curr_time < 21:
-            gtxt = "ɢᴏᴏᴅ ᴇᴠᴇɴɪɴɢ 🌘"
+        language = await db.get_language(message.from_user.id)
+        if not language:
+            await _show_language_picker(message, message.from_user.id)
         else:
-            gtxt = "ɢᴏᴏᴅ ɴɪɢʜᴛ 🌑"
-        m=await message.reply_text("⏳")
-        await asyncio.sleep(0.4)
-        await m.delete()        
-        await message.reply_photo(
-            photo=random.choice(PICS),
-            caption=script.START_TXT.format(message.from_user.mention, gtxt, temp.U_NAME, temp.B_NAME),
-            reply_markup=reply_markup,
-            parse_mode=enums.ParseMode.HTML
-        )
+            await _send_language_home(client, message, message.from_user, language)
         return
 
     if len(message.command) == 2 and message.command[1] in ["subscribe", "error", "okay", "help"]:
-        buttons = [[
-                    InlineKeyboardButton('✧ Cʜᴀɴɴᴇʟ ✧', callback_data='channel'),
-                    InlineKeyboardButton('✧ Gʀᴏᴜᴘ ✧', callback_data='ɢʀᴏᴜᴘ')
-                ],[
-                    InlineKeyboardButton('✧ Hᴇʟᴘ ✧', callback_data='help'),
-                    InlineKeyboardButton('✧ Aʙᴏᴜᴛ Mᴇ ✧', callback_data='about')
-                ],[
-                    InlineKeyboardButton('✧ Tʀᴇɴᴅɪɴɢ ✧', callback_data="topsearch"),
-                    InlineKeyboardButton('✧ Pʀᴇᴍɪᴜᴍ ✧', callback_data="premium_info"),
-                ],[
-                    InlineKeyboardButton('✧ Cᴏɴᴛᴇɴᴛ Aᴅᴍɪɴ ✧', callback_data='ct:start')
-                ]]
-        if message.from_user.id in ADMINS:
-            buttons.append([InlineKeyboardButton('👑 ᴀᴅᴍɪɴ ᴘᴀɴᴇʟ 👑', callback_data='ap:home')])
-        reply_markup = InlineKeyboardMarkup(buttons)
-        current_time = datetime.now(pytz.timezone(TIMEZONE))
-        curr_time = current_time.hour        
-        if curr_time < 12:
-            gtxt = "ɢᴏᴏᴅ ᴍᴏʀɴɪɴɢ 🌞" 
-        elif curr_time < 17:
-            gtxt = "ɢᴏᴏᴅ ᴀғᴛᴇʀɴᴏᴏɴ 🌓" 
-        elif curr_time < 21:
-            gtxt = "ɢᴏᴏᴅ ᴇᴠᴇɴɪɴɢ 🌘"
+        language = await db.get_language(message.from_user.id)
+        if not language:
+            await _show_language_picker(message, message.from_user.id)
         else:
-            gtxt = "ɢᴏᴏᴅ ɴɪɢʜᴛ 🌑"
-        m=await message.reply_text("⏳")
-        await asyncio.sleep(0.4)
-        await m.delete()        
-        await message.reply_photo(
-            photo=random.choice(PICS),
-            caption=script.START_TXT.format(message.from_user.mention, gtxt, temp.U_NAME, temp.B_NAME),
-            reply_markup=reply_markup,
-            parse_mode=enums.ParseMode.HTML
-        )
+            await _send_language_home(client, message, message.from_user, language)
         return
     if message.command[1].startswith("reff_"):
         try:
