@@ -739,9 +739,9 @@ async def seasons_cb_handler(client: Client, query: CallbackQuery):
 
     btn.insert(
         0,
-        [InlineKeyboardButton("⇊ ꜱᴇʟᴇᴄᴛ ꜱᴇᴀꜱᴏɴ ⇊", callback_data="ident")],
+        [InlineKeyboardButton("⇊ " + await _ui_label(query.from_user.id, 'select_season') + " ⇊", callback_data="ident")],
     )
-    btn.append([InlineKeyboardButton(text="🔙 ʙᴀᴄᴋ ᴛᴏ ꜰɪʟᴇs",
+    btn.append([InlineKeyboardButton(text="🔙 " + await _ui_label(query.from_user.id, 'files'),
                callback_data=f"next_{req}_{key}_{offset}")])
     await query.edit_message_reply_markup(InlineKeyboardMarkup(btn))
     await query.answer()
@@ -1732,7 +1732,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 for stars, days in STAR_PREMIUM_PLANS.items()
             ]
             buttons = [btn[i:i + 2] for i in range(0, len(btn), 2)]
-            buttons.append([InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data="buy_info")])
+            buttons.append([InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data="buy_info")])
             reply_markup = InlineKeyboardMarkup(buttons)
             await client.edit_message_media(
                 chat_id=query.message.chat.id,
