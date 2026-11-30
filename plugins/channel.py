@@ -79,7 +79,7 @@ STANDARD_GENRES = {
 CLEAN_PATTERN = re.compile(r'@[^ \n\r\t\.,:;!?()\[\]{}<>\\/"\'=_%]+|\bwww\.[^\s\]\)]+|\([\@^]+\)|\[[\@^]+\]')
 NORMALIZE_PATTERN = re.compile(r"[._]+|[()\[\]{}:;'–!,.?_]")
 QUALITY_PATTERN = re.compile(
-    r"(?<![A-Za-z0-9])(?:2160P|1080P|720P|480P|WEB[- ]?DL|WEBDL|HDTC|HDT|HEVC|ORG|HDRIP)(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])(?:2160P|1080P|720P|480P|WEB[- ]?DL|WEBDL|HDTC|HDT|HEVC|ORG|HDRIP|V2)(?![A-Za-z0-9])",
     re.IGNORECASE
 )
 YEAR_PATTERN = re.compile(r"(?<![A-Za-z0-9])(?:19|20)\d{2}(?![A-Za-z0-9])")
@@ -111,7 +111,7 @@ def format_quality_label(value: str) -> str:
     value = re.sub(r"\s+", "", str(value).strip()).upper()
     labels = {
         "WEBDL": "WEB-DL", "WEB-DL": "WEB-DL",
-        "HDTC": "HDTC", "HDT": "HDT", "HEVC": "HEVC", "ORG": "ORG", "HDRIP": "HDRip",
+        "HDTC": "HDTC", "HDT": "HDT", "HEVC": "HEVC", "ORG": "ORG", "HDRIP": "HDRip", "V2": "V2",
     }
     return labels.get(value, value.lower())
 
@@ -125,7 +125,7 @@ def get_qualities(*texts: str) -> str:
             if label:
                 found.add(label)
 
-    order = ("2160p", "1080p", "720p", "480p", "WEB-DL", "HDTC", "HDT", "HEVC", "ORG", "HDRip")
+    order = ("2160p", "1080p", "720p", "480p", "WEB-DL", "HDTC", "HDT", "HEVC", "ORG", "HDRip", "V2")
     result = [label for label in order if label in found]
     return ", ".join(result) if result else "N/A"
 
@@ -1139,7 +1139,7 @@ def generate_movie_message(movie_doc, base_name):
         match = re.fullmatch(r"(\d{3,4})p", str(label).strip(), re.IGNORECASE)
         if match:
             return (0, -int(match.group(1)), "")
-        label_order = {"WEB-DL": 0, "HDTC": 1, "HDT": 2, "HEVC": 3, "ORG": 4, "HDRip": 5}
+        label_order = {"WEB-DL": 0, "HDTC": 1, "HDT": 2, "HEVC": 3, "ORG": 4, "HDRip": 5, "V2": 6}
         return (1, label_order.get(str(label), 99), str(label).upper())
 
     quality_str = ", ".join(sorted(all_qualities, key=quality_sort_key)) if all_qualities else "N/A"
