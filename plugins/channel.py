@@ -79,7 +79,7 @@ STANDARD_GENRES = {
 CLEAN_PATTERN = re.compile(r'@[^ \n\r\t\.,:;!?()\[\]{}<>\\/"\'=_%]+|\bwww\.[^\s\]\)]+|\([\@^]+\)|\[[\@^]+\]')
 NORMALIZE_PATTERN = re.compile(r"[._]+|[()\[\]{}:;'–!,.?_]")
 QUALITY_PATTERN = re.compile(
-    r"(?<![A-Za-z0-9])(?:2160P|1080P|720P|480P|WEB[- ]?DL|WEBDL|HDT|HEVC|ORG|HDRIP)(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])(?:2160P|1080P|720P|480P|WEB[- ]?DL|WEBDL|HDTC|HDT|HEVC|ORG|HDRIP)(?![A-Za-z0-9])",
     re.IGNORECASE
 )
 YEAR_PATTERN = re.compile(r"(?<![A-Za-z0-9])(?:19|20)\d{2}(?![A-Za-z0-9])")
