@@ -794,9 +794,9 @@ async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
     btn.insert(
         0,
         [
-            InlineKeyboardButton("🎬 " + await _ui_label(message.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
-            InlineKeyboardButton("🌐 " + await _ui_label(message.from_user.id, 'audio'), callback_data=f"languages#{key}"),
-            InlineKeyboardButton("📺 " + await _ui_label(message.from_user.id, 'season'), callback_data=f"seasons#{key}"),
+            InlineKeyboardButton("🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
+            InlineKeyboardButton("🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
+            InlineKeyboardButton("📺 " + await _ui_label(query.from_user.id, 'season'), callback_data=f"seasons#{key}"),
         ],
     )
     btn.insert(
