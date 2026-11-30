@@ -18,7 +18,7 @@ from Script import script
 from pyrogram.errors.exceptions.bad_request_400 import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
 from database.refer import referdb
 from database.users_chats_db import db
-from plugins.language import _ui_label, _send_language_home
+from plugins.language import _ui_label, _send_language_home, _edit_language_home
 
 
 async def _user_is_premium(user_id) -> bool:
@@ -1528,10 +1528,10 @@ async def cb_handler(client: Client, query: CallbackQuery):
     elif query.data == "start":
         language = await db.get_language(query.from_user.id) or "en"
         try:
-            await client.delete_messages(query.message.chat.id, query.message.id)
-            await _send_language_home(client, query.message, query.from_user, language)
+            # Back should restore Home in the same message, not delete/re-send it.
+            await _edit_language_home(client, query.message, query.from_user, language)
         except Exception:
-            logger.exception("Could not render localized home menu")
+            logger.exception("Could not edit localized home menu")
         await query.answer(MSG_ALRT)
 
     elif query.data == "donation":
