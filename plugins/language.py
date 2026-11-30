@@ -67,6 +67,17 @@ _EXTRA_UI_LABELS = {
 _EXTRA_UI_LABELS.setdefault("en", {})["content_admin"] = "ᴄᴏɴᴛᴇɴᴛ ᴀᴅᴍɪɴ"
 _EXTRA_UI_LABELS.setdefault("hi", {})["content_admin"] = "कंटेंट एडमिन"
 _EXTRA_UI_LABELS.setdefault("hl", {})["content_admin"] = "CONTENT ADMIN"
+_EXTRA_UI_LABELS.setdefault("ta", {})["content_admin"] = "உள்ளடக்க நிர்வாகி"
+_EXTRA_UI_LABELS.setdefault("te", {})["content_admin"] = "కంటెంట్ అడ్మిన్"
+_EXTRA_UI_LABELS.setdefault("kn", {})["content_admin"] = "ವಿಷಯ ನಿರ್ವಾಹಕ"
+_EXTRA_UI_LABELS.setdefault("ml", {})["content_admin"] = "കണ്ടന്റ് അഡ്മിൻ"
+_EXTRA_UI_LABELS.setdefault("bn", {})["content_admin"] = "কনটেন্ট অ্যাডমিন"
+_EXTRA_UI_LABELS.setdefault("mr", {})["content_admin"] = "कंटेंट ॲडमिन"
+_EXTRA_UI_LABELS.setdefault("gu", {})["content_admin"] = "કન્ટેન્ટ એડમિન"
+_EXTRA_UI_LABELS.setdefault("pa", {})["content_admin"] = "ਕੰਟੈਂਟ ਐਡਮਿਨ"
+_EXTRA_UI_LABELS.setdefault("ur", {})["content_admin"] = "مواد ایڈمن"
+_EXTRA_UI_LABELS.setdefault("as", {})["content_admin"] = "কণ্টেণ্ট এডমিন"
+_EXTRA_UI_LABELS.setdefault("ne", {})["content_admin"] = "कन्टेन्ट एडमिन"
 
 async def _ui_label(user_id, key):
     try:
