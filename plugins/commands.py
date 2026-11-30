@@ -24,7 +24,7 @@ from database.ia_filterdb import Media, Media2, get_file_details, unpack_new_fil
 from database.users_chats_db import db
 from info import *
 from utils import get_settings, save_group_settings, is_subscribed, is_req_subscribed, get_size, get_shortlink, is_check_admin, temp, get_readable_time, get_time, generate_settings_text, log_error, clean_filename
-from plugins.language import _show_language_picker, _send_language_home
+from plugins.language import _show_language_picker, _send_language_home, _ui_label
 import time
 
 
@@ -87,7 +87,7 @@ async def start(client, message):
             "<b>🔒 sᴇɴᴅ ᴀʟʟ ɪs ᴀ ᴘʀᴇᴍɪᴜᴍ ꜰᴇᴀᴛᴜʀᴇ\n\n"
             "ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ᴛᴏ ɢᴇᴛ ᴀʟʟ ꜰɪʟᴇꜱ ᴀᴛ ᴏɴᴄᴇ 👑\n"
             "ᴄʜᴇᴄᴋ ᴘʟᴀɴꜱ: /plan</b>",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🚀 Buy Premium 🚀", callback_data="premium_info")]]),
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🚀 " + await _ui_label(m.from_user.id, "buy") + " 🚀", callback_data="premium_info")]]),
             parse_mode=enums.ParseMode.HTML
         )
         asyncio.create_task(_delete_later(lock, 120))
@@ -256,9 +256,9 @@ async def start(client, message):
         
     if len(message.command) == 2 and message.command[1] in ["premium"]:
         buttons = [[
-                    InlineKeyboardButton('📲 ꜱᴇɴᴅ ᴘᴀʏᴍᴇɴᴛ ꜱᴄʀᴇᴇɴꜱʜᴏᴛ', callback_data='ct:start')
+                    InlineKeyboardButton('📲 ' + await _ui_label(message.from_user.id, 'send_payment'), callback_data='ct:start')
                   ],[
-                    InlineKeyboardButton('❌ ᴄʟᴏꜱᴇ ❌', callback_data='close_data')
+                    InlineKeyboardButton('❌ ' + await _ui_label(message.from_user.id, 'back') + ' ❌', callback_data='close_data')
                   ]]
         reply_markup = InlineKeyboardMarkup(buttons)
         await message.reply_photo(
