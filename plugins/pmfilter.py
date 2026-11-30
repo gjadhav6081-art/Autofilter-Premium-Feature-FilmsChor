@@ -149,10 +149,10 @@ async def pm_text(bot, message):
 async def refercall(bot, query):
     btn = [[
         InlineKeyboardButton(
-            'invite link', url=f'https://telegram.me/share/url?url=https://t.me/{bot.me.username}?start=reff_{query.from_user.id}&text=Hello%21%20Experience%20a%20bot%20that%20offers%20a%20vast%20library%20of%20unlimited%20movies%20and%20series.%20%F0%9F%98%83'),
+            '🔗 ' + await _ui_label(query.from_user.id, 'refer'), url=f'https://telegram.me/share/url?url=https://t.me/{bot.me.username}?start=reff_{query.from_user.id}&text=Hello%21%20Experience%20a%20bot%20that%20offers%20a%20vast%20library%20of%20unlimited%20movies%20and%20series.%20%F0%9F%98%83'),
         InlineKeyboardButton(
             f'⏳ {referdb.get_refer_points(query.from_user.id)}', callback_data='ref_point'),
-        InlineKeyboardButton('Back', callback_data='premium_info')
+        InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'premium') + ' ⇋', callback_data='premium_info')
     ]]
     reply_markup = InlineKeyboardMarkup(btn)
     try:
@@ -435,10 +435,10 @@ async def qualities_cb_handler(client: Client, query: CallbackQuery):
         btn.append(row)
 
     btn.insert(0, [
-        InlineKeyboardButton(text="✨ ꜱᴇʟᴇᴄᴛ ǫᴜᴀʟɪᴛʏ ✨", callback_data="ident")
+        InlineKeyboardButton(text=f"✨ {await _ui_label(query.from_user.id, 'select_quality')} ✨", callback_data="ident")
     ])
     btn.append([
-        InlineKeyboardButton(text="🔙 ʙᴀᴄᴋ ᴛᴏ ꜰɪʟᴇs",
+        InlineKeyboardButton(text=f"🔙 {await _ui_label(query.from_user.id, 'files')}",
                              callback_data=f"fq#homepage#{key}")
     ])
 
@@ -594,7 +594,7 @@ async def languages_cb_handler(client: Client, query: CallbackQuery):
         btn.append(row)
 
     btn.insert(0, [InlineKeyboardButton(
-        text="⇊ ꜱᴇʟᴇᴄᴛ ʟᴀɴɢᴜᴀɢᴇ ⇊", callback_data="ident")])
+        text=f"⇊ {await _ui_label(query.from_user.id, 'select_language')} ⇊", callback_data="ident")])
     btn.append([InlineKeyboardButton(text="🔙 ʙᴀᴄᴋ ᴛᴏ ꜰɪʟᴇs",
                callback_data=f"fl#homepage#{key}")])
 
@@ -794,9 +794,9 @@ async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
     btn.insert(
         0,
         [
-            InlineKeyboardButton("🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
-            InlineKeyboardButton("🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
-            InlineKeyboardButton("📺 sᴇᴀsᴏɴ", callback_data=f"seasons#{key}"),
+            InlineKeyboardButton("🎬 " + await _ui_label(message.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
+            InlineKeyboardButton("🌐 " + await _ui_label(message.from_user.id, 'audio'), callback_data=f"languages#{key}"),
+            InlineKeyboardButton("📺 " + await _ui_label(message.from_user.id, 'season'), callback_data=f"seasons#{key}"),
         ],
     )
     btn.insert(
