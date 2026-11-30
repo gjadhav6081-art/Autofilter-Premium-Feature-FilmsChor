@@ -31,19 +31,19 @@ async def _user_is_premium(user_id) -> bool:
         return False
 
 
-def _sendall_btn(key, is_prem: bool):
-    """'Send All' button. Shows a lock for non-premium users when SENDALL_PREMIUM_ONLY is on."""
-    label = "📦 Sᴇɴᴅ Aʟʟ"
+async def _sendall_btn(key, is_prem: bool, user_id: int):
+    """Localized Send All button, preserving its premium lock."""
+    label = await _ui_label(user_id, "sendall")
     if SENDALL_PREMIUM_ONLY and not is_prem:
-        label = "🔒 Sᴇɴᴅ Aʟʟ"
-    return InlineKeyboardButton(label, callback_data=f"sendfiles#{key}")
+        label = "🔒 " + label
+    return InlineKeyboardButton("📦 " + label, callback_data=f"sendfiles#{key}")
 
 
-def _ad_btn(is_prem: bool):
-    """'Remove Ads' button, hidden for Premium users (ad-free experience)."""
+async def _ad_btn(is_prem: bool, user_id: int):
+    """Localized Remove Ads button, hidden for Premium users."""
     if is_prem:
         return []
-    return [InlineKeyboardButton("🚫 ʀᴇᴍᴏᴠᴇ ᴀᴅs", url=f"https://t.me/{temp.U_NAME}?start=premium")]
+    return [InlineKeyboardButton("🚫 " + await _ui_label(user_id, "remove_ads"), url=f"https://t.me/{temp.U_NAME}?start=premium")]
 
 import asyncio
 import re
@@ -210,17 +210,17 @@ async def next_page(bot, query):
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ]
                    )
         btn.insert(0,
                    [
-                       *_ad_btn(is_prem),
-                       _sendall_btn(key, is_prem)
+                       *(await _ad_btn(is_prem, query.from_user.id)),
+                       await _sendall_btn(key, is_prem, query.from_user.id)
 
                    ]
                    )
@@ -230,16 +230,16 @@ async def next_page(bot, query):
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ]
                    )
         btn.insert(0, [
-            *_ad_btn(is_prem),
-            _sendall_btn(key, is_prem)
+            *(await _ad_btn(is_prem, query.from_user.id)),
+            await _sendall_btn(key, is_prem, query.from_user.id)
         ])
     if ULTRA_FAST_MODE:
         if 0 < offset <= 10:
@@ -250,16 +250,16 @@ async def next_page(bot, query):
             off_set = offset - 10
         if n_offset == 0:
             btn.append(
-                [InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(f"📑 {math.ceil(int(offset)/10)+1} / {max(math.ceil(int(total)/10), 1)}", callback_data="pages")]
+                [InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(f"📑 {math.ceil(int(offset)/10)+1} / {max(math.ceil(int(total)/10), 1)}", callback_data="pages")]
             )
         elif off_set is None:
-            btn.append([InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(f"📑 {math.ceil(int(offset)/10)+1} / {max(math.ceil(int(total)/10), 1)}", callback_data="pages"), InlineKeyboardButton("ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
+            btn.append([InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(f"📑 {math.ceil(int(offset)/10)+1} / {max(math.ceil(int(total)/10), 1)}", callback_data="pages"), InlineKeyboardButton(await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
         else:
             btn.append(
                 [
-                    InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"),
+                    InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"),
                     InlineKeyboardButton(f"📑 {math.ceil(int(offset)/10)+1} / {max(math.ceil(int(total)/10), 1)}", callback_data="pages"),
-                    InlineKeyboardButton("ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
+                    InlineKeyboardButton(await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
                 ],
             )
     else:
@@ -272,20 +272,20 @@ async def next_page(bot, query):
                 else:
                     off_set = offset - 10
                 if n_offset == 0:
-                    btn.append([InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
+                    btn.append([InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
                         f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages")])
                 elif off_set is None:
-                    btn.append([InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"), InlineKeyboardButton("ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
+                    btn.append([InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"), InlineKeyboardButton(await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
                 else:
                     btn.append(
                         [
                             InlineKeyboardButton(
-                                "⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"),
+                                "⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"),
                             InlineKeyboardButton(
                                 f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"),
                             InlineKeyboardButton(
-                                "ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
+                                await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
                         ],
                     )
             else:
@@ -296,20 +296,20 @@ async def next_page(bot, query):
                 else:
                     off_set = offset - int(MAX_B_TN)
                 if n_offset == 0:
-                    btn.append([InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
+                    btn.append([InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
                         f"📑 {math.ceil(int(offset)/int(MAX_B_TN))+1} / {math.ceil(total/int(MAX_B_TN))}", callback_data="pages")])
                 elif off_set is None:
-                    btn.append([InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        f"📑 {math.ceil(int(offset)/int(MAX_B_TN))+1} / {math.ceil(total/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton("ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
+                    btn.append([InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        f"📑 {math.ceil(int(offset)/int(MAX_B_TN))+1} / {math.ceil(total/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
                 else:
                     btn.append(
                         [
                             InlineKeyboardButton(
-                                "⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"),
+                                "⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"),
                             InlineKeyboardButton(
                                 f"📑 {math.ceil(int(offset)/int(MAX_B_TN))+1} / {math.ceil(total/int(MAX_B_TN))}", callback_data="pages"),
                             InlineKeyboardButton(
-                                "ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
+                                await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
                         ],
                     )
         except KeyError:
@@ -322,21 +322,21 @@ async def next_page(bot, query):
                 off_set = offset - 10
             if n_offset == 0:
                 btn.append(
-                    [InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
+                    [InlineKeyboardButton("⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"), InlineKeyboardButton(
                         f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages")]
                 )
             elif off_set is None:
-                btn.append([InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                    f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"), InlineKeyboardButton("ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
+                btn.append([InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                    f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"), InlineKeyboardButton(await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")])
             else:
                 btn.append(
                     [
                         InlineKeyboardButton(
-                            "⬅️ ʙᴀᴄᴋ", callback_data=f"next_{req}_{key}_{off_set}"),
+                            "⬅️ " + await _ui_label(query.from_user.id, 'back'), callback_data=f"next_{req}_{key}_{off_set}"),
                         InlineKeyboardButton(
                             f"📑 {math.ceil(int(offset)/10)+1} / {math.ceil(total/10)}", callback_data="pages"),
                         InlineKeyboardButton(
-                            "ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
+                            await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")
                     ],
                 )
     if not settings["button"]:
@@ -485,34 +485,34 @@ async def filter_qualities_cb_handler(client: Client, query: CallbackQuery):
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ]
                    )
         btn.insert(0,
                    [
-                       *_ad_btn(is_prem),
-                       _sendall_btn(key, is_prem)
+                       *(await _ad_btn(is_prem, query.from_user.id)),
+                       await _sendall_btn(key, is_prem, query.from_user.id)
                    ])
     else:
         btn = []
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ]
                    )
         btn.insert(0,
                    [
-                       *_ad_btn(is_prem),
-                       _sendall_btn(key, is_prem)
+                       *(await _ad_btn(is_prem, query.from_user.id)),
+                       await _sendall_btn(key, is_prem, query.from_user.id)
 
                    ])
     if offset != "":
@@ -520,27 +520,27 @@ async def filter_qualities_cb_handler(client: Client, query: CallbackQuery):
             if settings['max_btn']:
                 btn.append(
 
-                    [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                    [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                 )
             else:
                 btn.append(
 
-                    [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                    [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                 )
         except KeyError:
             await save_group_settings(query.message.chat.id, 'max_btn', True)
             btn.append(
 
-                [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                    text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                    text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
             )
     else:
         btn.append(
 
             [InlineKeyboardButton(
-                text="↭ ɴᴏ ᴍᴏʀᴇ ᴘᴀɢᴇꜱ ᴀᴠᴀɪʟᴀʙʟᴇ ↭", callback_data="pages")]
+                text="↭ " + await _ui_label(query.from_user.id, 'next') + " ↭", callback_data="pages")]
         )
     if not settings["button"]:
         cur_time = datetime.now(pytz.timezone('Asia/Kolkata')).time()
@@ -641,17 +641,17 @@ async def filter_languages_cb_handler(client: Client, query: CallbackQuery):
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ]
                    )
         btn.insert(0,
                    [
-                       *_ad_btn(is_prem),
-                       _sendall_btn(key, is_prem)
+                       *(await _ad_btn(is_prem, query.from_user.id)),
+                       await _sendall_btn(key, is_prem, query.from_user.id)
                    ]
                    )
     else:
@@ -659,41 +659,41 @@ async def filter_languages_cb_handler(client: Client, query: CallbackQuery):
         btn.insert(0,
                    [
                        InlineKeyboardButton(
-                           "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                           "🎬 " + await _ui_label(query.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                        InlineKeyboardButton(
-                           "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                           "🌐 " + await _ui_label(query.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                        InlineKeyboardButton(
-                           "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                           "📺 " + await _ui_label(query.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                    ])
         btn.insert(0,
                    [
-                       *_ad_btn(is_prem),
-                       _sendall_btn(key, is_prem)
+                       *(await _ad_btn(is_prem, query.from_user.id)),
+                       await _sendall_btn(key, is_prem, query.from_user.id)
                    ])
     if offset != "":
         try:
             if settings['max_btn']:
                 btn.append(
                     [
-                        InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                            text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")
+                        InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                            text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")
                     ])
             else:
                 btn.append(
                     [
-                        InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                            text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")
+                        InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                            text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")
                     ])
         except KeyError:
             await save_group_settings(query.message.chat.id, 'max_btn', True)
             btn.append(
                 [
-                    InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")
+                    InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")
                 ])
     else:
         btn.append([InlineKeyboardButton(
-            text="↭ ɴᴏ ᴍᴏʀᴇ ᴘᴀɢᴇꜱ ᴀᴠᴀɪʟᴀʙʟᴇ ↭", callback_data="pages")])
+            text="↭ " + await _ui_label(query.from_user.id, 'next') + " ↭", callback_data="pages")])
     if not settings["button"]:
         cur_time = datetime.now(pytz.timezone('Asia/Kolkata')).time()
         time_difference = timedelta(hours=cur_time.hour, minutes=cur_time.minute, seconds=(cur_time.second+(cur_time.microsecond/1000000))) - \
@@ -802,28 +802,28 @@ async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
     btn.insert(
         0,
         [
-            *_ad_btn(is_prem),
-            _sendall_btn(key, is_prem),
+            *(await _ad_btn(is_prem, query.from_user.id)),
+            await _sendall_btn(key, is_prem, query.from_user.id),
         ],
     )
     if n_offset != "":
         try:
             if settings['max_btn']:
                 btn.append(
-                    [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
+                    [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
                 )
 
             else:
                 btn.append(
-                    [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
+                    [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
                 )
         except KeyError:
             await save_group_settings(query.message.chat.id, 'max_btn', True)
             btn.append(
-                [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                    text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
+                [InlineKeyboardButton("📄 " + await _ui_label(query.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                    text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(query.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{n_offset}")]
             )
     else:
         n_offset = 0
@@ -1916,17 +1916,17 @@ async def auto_filter(client, msg, spoll=False):
             btn.insert(0,
                        [
                            InlineKeyboardButton(
-                               "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                               "🎬 " + await _ui_label(msg.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                            InlineKeyboardButton(
-                               "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                               "🌐 " + await _ui_label(msg.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                            InlineKeyboardButton(
-                               "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                               "📺 " + await _ui_label(msg.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                        ]
                        )
             btn.insert(0,
                        [
-                           *_ad_btn(is_prem),
-                           _sendall_btn(key, is_prem)
+                           *(await _ad_btn(is_prem, msg.from_user.id)),
+                           await _sendall_btn(key, is_prem, msg.from_user.id)
 
                        ])
         else:
@@ -1934,47 +1934,47 @@ async def auto_filter(client, msg, spoll=False):
             btn.insert(0,
                        [
                            InlineKeyboardButton(
-                               "🎬 ǫᴜᴀʟɪᴛʏ", callback_data=f"qualities#{key}"),
+                               "🎬 " + await _ui_label(msg.from_user.id, 'quality'), callback_data=f"qualities#{key}"),
                            InlineKeyboardButton(
-                               "🌐 ʟᴀɴɢᴜᴀɢᴇ", callback_data=f"languages#{key}"),
+                               "🌐 " + await _ui_label(msg.from_user.id, 'audio'), callback_data=f"languages#{key}"),
                            InlineKeyboardButton(
-                               "📺 sᴇᴀsᴏɴ",  callback_data=f"seasons#{key}")
+                               "📺 " + await _ui_label(msg.from_user.id, 'season'),  callback_data=f"seasons#{key}")
                        ]
                        )
             btn.insert(0,
                        [
-                           *_ad_btn(is_prem),
-                           _sendall_btn(key, is_prem)
+                           *(await _ad_btn(is_prem, msg.from_user.id)),
+                           await _sendall_btn(key, is_prem, msg.from_user.id)
                        ])
 
         if offset != "":
             req = message.from_user.id if message.from_user else 0
             if ULTRA_FAST_MODE:
                 btn.append(
-                    [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                        text=f"1 / {max(math.ceil(int(total_results)/10), 1)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                    [InlineKeyboardButton("📄 " + await _ui_label(msg.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                        text=f"1 / {max(math.ceil(int(total_results)/10), 1)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(msg.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                 )
             else:
                 try:
                     if settings['max_btn']:
                         btn.append(
-                            [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                                text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                            [InlineKeyboardButton("📄 " + await _ui_label(msg.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                                text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(msg.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                         )
                     else:
                         btn.append(
-                            [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                                text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                            [InlineKeyboardButton("📄 " + await _ui_label(msg.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                                text=f"📑 1 / {math.ceil(int(total_results)/int(MAX_B_TN))}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(msg.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                         )
                 except KeyError:
                     await save_group_settings(message.chat.id, 'max_btn', True)
                     btn.append(
-                        [InlineKeyboardButton("📄 ᴘᴀɢᴇ", callback_data="pages"), InlineKeyboardButton(
-                            text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text="ɴᴇxᴛ ➡️", callback_data=f"next_{req}_{key}_{offset}")]
+                        [InlineKeyboardButton("📄 " + await _ui_label(msg.from_user.id, 'page'), callback_data="pages"), InlineKeyboardButton(
+                            text=f"📑 1 / {math.ceil(int(total_results)/10)}", callback_data="pages"), InlineKeyboardButton(text=await _ui_label(msg.from_user.id, 'next') + " ➡️", callback_data=f"next_{req}_{key}_{offset}")]
                     )
         else:
             btn.append([InlineKeyboardButton(
-                text="↭ ɴᴏ ᴍᴏʀᴇ ᴘᴀɢᴇꜱ ᴀᴠᴀɪʟᴀʙʟᴇ ↭", callback_data="pages")])
+                text="↭ " + await _ui_label(msg.from_user.id, 'next') + " ↭", callback_data="pages")])
 
         if settings.get('imdb'):
             imdb = await get_posterx(search, file=(files[0]).file_name) if TMDB_ON_SEARCH else await get_poster(search, file=(files[0]).file_name)
