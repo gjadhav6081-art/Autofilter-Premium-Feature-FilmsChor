@@ -105,11 +105,12 @@ def _language_keyboard(user_id):
         ])
     return InlineKeyboardMarkup(rows)
 
-async def _show_language_picker(message, user_id):
+async def _show_language_picker(client, chat_id, user_id):
     code = await db.get_language(user_id) or "en"
     lang = LANGUAGES.get(code, LANGUAGES["en"])
-    await message.reply_text(
-        f"<b>{lang[1]}</b>\n\n{lang[2]}",
+    await client.send_message(
+        chat_id=chat_id,
+        text=f"<b>{lang[1]}</b>\n\n{lang[2]}",
         reply_markup=_language_keyboard(user_id),
         parse_mode=enums.ParseMode.HTML
     )
@@ -142,7 +143,7 @@ async def _send_language_home(client, message, user, language):
 
 @Client.on_message(filters.command("language") & filters.private)
 async def change_language_command(client, message):
-    await _show_language_picker(message, message.from_user.id)
+    await _show_language_picker(client, message.chat.id, message.from_user.id)
 
 @Client.on_callback_query(filters.regex(r"^lang:change$"))
 async def change_language_callback(client, query):
@@ -151,7 +152,7 @@ async def change_language_callback(client, query):
         await query.message.delete()
     except Exception as e:
         logger.warning("Could not delete old language menu: %s", e)
-    await _show_language_picker(query.message, query.from_user.id)
+    await _show_language_picker(client, query.message.chat.id, query.from_user.id)
 
 @Client.on_callback_query(filters.regex(r"^lang:set:([a-z]{2}):(\d+)$"))
 async def set_language_callback(client, query):
