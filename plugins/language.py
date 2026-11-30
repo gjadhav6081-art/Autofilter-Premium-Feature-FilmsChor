@@ -4,7 +4,7 @@ import random
 from datetime import datetime
 import pytz
 from pyrogram import Client, filters, enums
-from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto
 from database.users_chats_db import db
 from info import ADMINS, PICS
 from Script import script
@@ -139,6 +139,36 @@ async def _send_language_home(client, message, user, language):
         caption=caption,
         reply_markup=InlineKeyboardMarkup(buttons),
         parse_mode=enums.ParseMode.HTML
+    )
+
+async def _edit_language_home(client, message, user, language):
+    """Restore the home menu in-place when Back is pressed; keep the same chat message."""
+    lang = LANGUAGES.get(language, LANGUAGES["en"])
+    current_time = datetime.now(pytz.timezone(TIMEZONE))
+    hour = current_time.hour
+    greeting = lang[12] if hour < 12 else lang[13] if hour < 17 else lang[14] if hour < 21 else lang[15]
+    buttons = [
+        [InlineKeyboardButton(f"✧ {lang[4]} ✧", callback_data="channel"),
+         InlineKeyboardButton(f"✧ {lang[5]} ✧", callback_data="ɢʀᴏᴜᴘ")],
+        [InlineKeyboardButton(f"✧ {lang[6]} ✧", callback_data="help"),
+         InlineKeyboardButton(f"✧ {lang[7]} ✧", callback_data="about")],
+        [InlineKeyboardButton(f"✧ {lang[8]} ✧", callback_data="topsearch"),
+         InlineKeyboardButton(f"✧ {lang[9]} ✧", callback_data="premium_info")],
+        [InlineKeyboardButton(f"✧ {await _ui_label(user.id, 'content_admin')} ✧", callback_data="ct:start")],
+        [InlineKeyboardButton(f"🌐 {lang[10]}", callback_data="lang:change")]
+    ]
+    if user.id in ADMINS:
+        buttons.append([InlineKeyboardButton(f"👑 {lang[11]} 👑", callback_data="ap:home")])
+    caption = script.START_TXT.format(user.mention, greeting, temp.U_NAME, temp.B_NAME)
+    await client.edit_message_media(
+        chat_id=message.chat.id,
+        message_id=message.id,
+        media=InputMediaPhoto(
+            media=random.choice(PICS),
+            caption=caption,
+            parse_mode=enums.ParseMode.HTML
+        ),
+        reply_markup=InlineKeyboardMarkup(buttons)
     )
 
 @Client.on_message(filters.command("language") & filters.private)
