@@ -215,6 +215,8 @@ BAD_WORDS = {
     "mkvCinemas"
     "XDMovies"
     "PrimeXOfficial"
+    "Paglu"
+    "ADDYRIPS"
     
 } # Set of bad words to filter out
    
