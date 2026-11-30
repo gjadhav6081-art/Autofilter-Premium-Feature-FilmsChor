@@ -18,6 +18,7 @@ from Script import script
 from pyrogram.errors.exceptions.bad_request_400 import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
 from database.refer import referdb
 from database.users_chats_db import db
+from plugins.language import _ui_label, _send_language_home
 
 
 async def _user_is_premium(user_id) -> bool:
@@ -1525,44 +1526,12 @@ async def cb_handler(client: Client, query: CallbackQuery):
         await query.answer(text=script.SINFO, show_alert=True)
 
     elif query.data == "start":
-        buttons = [[
-                    InlineKeyboardButton('✧ Cʜᴀɴɴᴇʟ ✧', callback_data='channel'),
-                    InlineKeyboardButton('✧ Gʀᴏᴜᴘ ✧', callback_data='ɢʀᴏᴜᴘ')
-                ],[
-                    InlineKeyboardButton('✧ Hᴇʟᴘ ✧', callback_data='help'),
-                    InlineKeyboardButton('✧ Aʙᴏᴜᴛ Mᴇ ✧', callback_data='about')
-                ],[
-                    InlineKeyboardButton('✧ Tʀᴇɴᴅɪɴɢ ✧', callback_data="topsearch"),
-                    InlineKeyboardButton('✧ Pʀᴇᴍɪᴜᴍ ✧', callback_data="premium_info")
-                ],[
-                    InlineKeyboardButton('✧ Cᴏɴᴛᴇɴᴛ Aᴅᴍɪɴ ✧', callback_data='ct:start')
-                ]]
-        if query.from_user.id in ADMINS:
-            buttons.append([InlineKeyboardButton('👑 ᴀᴅᴍɪɴ ᴘᴀɴᴇʟ 👑', callback_data='ap:home')])
-        reply_markup = InlineKeyboardMarkup(buttons)
-        current_time = datetime.now(pytz.timezone(TIMEZONE))
-        curr_time = current_time.hour
-        if curr_time < 12:
-            gtxt = "ɢᴏᴏᴅ ᴍᴏʀɴɪɴɢ 🌞"
-        elif curr_time < 17:
-            gtxt = "ɢᴏᴏᴅ ᴀғᴛᴇʀɴᴏᴏɴ 🌓"
-        elif curr_time < 21:
-            gtxt = "ɢᴏᴏᴅ ᴇᴠᴇɴɪɴɢ 🌘"
-        else:
-            gtxt = "ɢᴏᴏᴅ ɴɪɢʜᴛ 🌑"
+        language = await db.get_language(query.from_user.id) or "en"
         try:
-            await client.edit_message_media(
-                query.message.chat.id,
-                query.message.id,
-                InputMediaPhoto(random.choice(PICS))
-            )
-        except Exception as e:
-            pass
-        await query.message.edit_text(
-            text=script.START_TXT.format(query.from_user.mention, gtxt, temp.U_NAME, temp.B_NAME),
-            reply_markup=reply_markup,
-            parse_mode=enums.ParseMode.HTML
-        )
+            await client.delete_messages(query.message.chat.id, query.message.id)
+            await _send_language_home(client, query.message, query.from_user, language)
+        except Exception:
+            logger.exception("Could not render localized home menu")
         await query.answer(MSG_ALRT)
 
     elif query.data == "donation":
@@ -1589,31 +1558,29 @@ async def cb_handler(client: Client, query: CallbackQuery):
 
     elif query.data == "help":
         buttons = [[
-            InlineKeyboardButton('💬 ᴄʜᴀᴛ ᴡɪᴛʜ ᴀᴅᴍɪɴ', callback_data='ct:start')
+            InlineKeyboardButton('💬 ' + await _ui_label(query.from_user.id, 'chat'), callback_data='ct:start')
         ],[
-            InlineKeyboardButton('⇋ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ⇋', callback_data='start')
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'home') + ' ⇋', callback_data='start')
         ]]
-        reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_text(
             text=script.HELP_TXT,
-            reply_markup=reply_markup,
+            reply_markup=InlineKeyboardMarkup(buttons),
             parse_mode=enums.ParseMode.HTML
         )
-    
+
     elif query.data == "about":
         buttons = [[
-            InlineKeyboardButton('‼️ ᴅɪꜱᴄʟᴀɪᴍᴇʀ ‼️', callback_data='disclaimer'),
-            InlineKeyboardButton ('🪔 sᴏᴜʀᴄᴇ', callback_data='source'),
+            InlineKeyboardButton('‼️ ' + await _ui_label(query.from_user.id, 'disclaimer') + ' ‼️', callback_data='disclaimer'),
+            InlineKeyboardButton('🪔 ' + await _ui_label(query.from_user.id, 'source'), callback_data='source'),
         ],[
-            InlineKeyboardButton('ᴅᴏɴᴀᴛɪᴏɴ 💰', callback_data='donation'),
-            InlineKeyboardButton('💬 ᴄʜᴀᴛ ᴡɪᴛʜ ᴀᴅᴍɪɴ', callback_data='ct:start'),
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'donation') + ' 💰', callback_data='donation'),
+            InlineKeyboardButton('💬 ' + await _ui_label(query.from_user.id, 'chat'), callback_data='ct:start'),
         ],[
-            InlineKeyboardButton('⇋ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ⇋', callback_data='start')
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'home') + ' ⇋', callback_data='start')
         ]]
-        reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_text(
             text=script.ABOUT_TXT.format(temp.U_NAME, temp.B_NAME, OWNER_LNK),
-            reply_markup=reply_markup,
+            reply_markup=InlineKeyboardMarkup(buttons),
             disable_web_page_preview=True,
             parse_mode=enums.ParseMode.HTML
         )
@@ -1657,41 +1624,39 @@ async def cb_handler(client: Client, query: CallbackQuery):
 
     elif query.data == "source":
         buttons = [[
-            InlineKeyboardButton('ADMIN📜', callback_data='ct:start'),
-            InlineKeyboardButton('⇋ ʙᴀᴄᴋ ⇋', callback_data='about')
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'admin') + ' 📜', callback_data='ct:start'),
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'back') + ' ⇋', callback_data='about')
         ]]
-        reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_text(
             text=script.SOURCE_TXT,
-            reply_markup=reply_markup,
+            reply_markup=InlineKeyboardMarkup(buttons),
             parse_mode=enums.ParseMode.HTML
         )
 
     elif query.data == "ɢʀᴏᴜᴘ":
         buttons = [[
-            InlineKeyboardButton('SEARCH GROUP ', url='https://t.me/+LoJSMzUmcmQ2NWFl'),
-            InlineKeyboardButton('MOVIE GROUP ', url='https://t.me/+LoJSMzUmcmQ2NWFl') 
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'search_group'), url='https://t.me/+LoJSMzUmcmQ2NWFl'),
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'movie_group'), url='https://t.me/+LoJSMzUmcmQ2NWFl')
         ],[
-            InlineKeyboardButton('⇋ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ⇋', callback_data='start')
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'home') + ' ⇋', callback_data='start')
         ]]
-        reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_text(
             text=script.GROUP_TXT,
-            reply_markup=reply_markup,
+            reply_markup=InlineKeyboardMarkup(buttons),
             parse_mode=enums.ParseMode.HTML
-        ) 
-    
+        )
+
     elif query.data == "channel":
         buttons = [[
-            InlineKeyboardButton('UPDATE CHANNEL ִֶָ🔄', url='https://t.me/+xvBGsY_bn2s3NjA9'),
-            InlineKeyboardButton('MAIN CHANNEL ִֶָ🍿', url='https://t.me/FilmsChor'),
-            InlineKeyboardButton('MOVIE GROUP 🎟️', url='https://t.me/+LoJSMzUmcmQ2NWFl') 
-        ], [ InlineKeyboardButton('⇋ ʙᴀᴄᴋ ⇋', callback_data='about')
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'update_channel') + ' ִֶָ🔄', url='https://t.me/+xvBGsY_bn2s3NjA9'),
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'main_channel') + ' ִֶָ🍿', url='https://t.me/FilmsChor'),
+            InlineKeyboardButton(await _ui_label(query.from_user.id, 'movie_group') + ' 🎟️', url='https://t.me/+LoJSMzUmcmQ2NWFl')
+        ],[
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'home') + ' ⇋', callback_data='start')
         ]]
-        reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_text(
             text=script.CHANNEL_TXT,
-            reply_markup=reply_markup,
+            reply_markup=InlineKeyboardMarkup(buttons),
             parse_mode=enums.ParseMode.HTML
         )
 
@@ -1699,70 +1664,65 @@ async def cb_handler(client: Client, query: CallbackQuery):
         await query.answer(f'You Have: {referdb.get_refer_points(query.from_user.id)} Refferal points.', show_alert=True)
 
     elif query.data == "disclaimer":
-            btn = [[
-                    InlineKeyboardButton("⇋ ʙᴀᴄᴋ ⇋", callback_data="about")
-                  ]]
-            reply_markup = InlineKeyboardMarkup(btn)
-            await query.message.edit_text(
-                text=(script.DISCLAIMER_TXT),
-                reply_markup=reply_markup,
-                parse_mode=enums.ParseMode.HTML
-            )
+        buttons = [[
+            InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'back') + ' ⇋', callback_data='about')
+        ]]
+        await query.message.edit_text(
+            text=script.DISCLAIMER_TXT,
+            reply_markup=InlineKeyboardMarkup(buttons),
+            parse_mode=enums.ParseMode.HTML
+        )
 
     elif query.data == "premium_info":
         try:
-            btn = [[
-                InlineKeyboardButton('• ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ •', callback_data='buy_info'),
+            buttons = [[
+                InlineKeyboardButton('• ' + await _ui_label(query.from_user.id, 'buy') + ' •', callback_data='buy_info')
             ],[
-                InlineKeyboardButton('• ʀᴇꜰᴇʀ ꜰʀɪᴇɴᴅꜱ', callback_data='reffff'),
-                InlineKeyboardButton('ꜰʀᴇᴇ ᴛʀɪᴀʟ •', callback_data='give_trial')
+                InlineKeyboardButton('• ' + await _ui_label(query.from_user.id, 'refer') + ' •', callback_data='reffff'),
+                InlineKeyboardButton(await _ui_label(query.from_user.id, 'trial') + ' •', callback_data='give_trial')
             ],[
-                InlineKeyboardButton('⇋ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ⇋', callback_data='start')
+                InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'home') + ' ⇋', callback_data='start')
             ]]
-            reply_markup = InlineKeyboardMarkup(btn)
             await client.edit_message_media(
                 chat_id=query.message.chat.id,
                 message_id=query.message.id,
                 media=InputMediaPhoto(media=SUBSCRIPTION, caption=script.BPREMIUM_TXT, parse_mode=enums.ParseMode.HTML),
-                reply_markup=reply_markup
+                reply_markup=InlineKeyboardMarkup(buttons)
             )
-        except Exception as e:
+        except Exception:
             logging.exception("Exception in 'premium_info' callback")
-
 
     elif query.data == "buy_info":
         try:
-            btn = [[
-                InlineKeyboardButton('ꜱᴛᴀʀ', callback_data='star_info'),
-                InlineKeyboardButton('ᴜᴘɪ', callback_data='upi_info')
+            buttons = [[
+                InlineKeyboardButton(await _ui_label(query.from_user.id, 'star'), callback_data='star_info'),
+                InlineKeyboardButton(await _ui_label(query.from_user.id, 'upi'), callback_data='upi_info')
             ],[
-                InlineKeyboardButton('⇋ ʙᴀᴄᴋ ᴛᴏ ᴘʀᴇᴍɪᴜᴍ ⇋', callback_data='premium_info')
+                InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'premium') + ' ⇋', callback_data='premium_info')
             ]]
-            reply_markup = InlineKeyboardMarkup(btn)
             await client.edit_message_media(
                 chat_id=query.message.chat.id,
                 message_id=query.message.id,
                 media=InputMediaPhoto(media=SUBSCRIPTION, caption=script.PREMIUM_TEXT, parse_mode=enums.ParseMode.HTML),
-                reply_markup=reply_markup
+                reply_markup=InlineKeyboardMarkup(buttons)
             )
-        except Exception as e:
+        except Exception:
             logging.exception("Exception in 'buy_info' callback")
 
     elif query.data == "upi_info":
         try:
-            btn = [[
-                InlineKeyboardButton('• ꜱᴇɴᴅ  ᴘᴀʏᴍᴇɴᴛ ꜱᴄʀᴇᴇɴꜱʜᴏᴛ •', callback_data='ct:start'),
+            buttons = [[
+                InlineKeyboardButton('• ' + await _ui_label(query.from_user.id, 'send_payment') + ' •', callback_data='ct:start')
             ],[
-                InlineKeyboardButton('⇋ ʙᴀᴄᴋ ⇋', callback_data='buy_info')
+                InlineKeyboardButton('⇋ ' + await _ui_label(query.from_user.id, 'back') + ' ⇋', callback_data='buy_info')
             ]]
-            reply_markup = InlineKeyboardMarkup(btn)
             await client.edit_message_media(
                 chat_id=query.message.chat.id,
                 message_id=query.message.id,
                 media=InputMediaPhoto(media=SUBSCRIPTION, caption=script.PREMIUM_UPI_TEXT.format(OWNER_UPI_ID), parse_mode=enums.ParseMode.HTML),
-                reply_markup=reply_markup
+                reply_markup=InlineKeyboardMarkup(buttons)
             )
-        except Exception as e:
+        except Exception:
             logging.exception("Exception in 'upi_info' callback")
 
     elif query.data == "star_info":
