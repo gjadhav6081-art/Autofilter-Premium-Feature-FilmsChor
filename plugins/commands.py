@@ -200,7 +200,7 @@ async def start(client, message):
     if len(message.command) != 2:
         language = await db.get_language(message.from_user.id)
         if not language:
-            await _show_language_picker(message, message.from_user.id)
+            await _show_language_picker(client, message.chat.id, message.from_user.id)
         else:
             await _send_language_home(client, message, message.from_user, language)
         return
@@ -208,7 +208,7 @@ async def start(client, message):
     if len(message.command) == 2 and message.command[1] in ["subscribe", "error", "okay", "help"]:
         language = await db.get_language(message.from_user.id)
         if not language:
-            await _show_language_picker(message, message.from_user.id)
+            await _show_language_picker(client, message.chat.id, message.from_user.id)
         else:
             await _send_language_home(client, message, message.from_user, language)
         return
