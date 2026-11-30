@@ -9,7 +9,8 @@ from Script import script
 from info import *
 from utils import temp
 from time_utils import get_seconds
-from database.users_chats_db import db 
+from database.users_chats_db import db
+from plugins.language import _ui_label 
 import asyncio
 from pyrogram import Client, filters, enums
 from pyrogram.errors.exceptions.bad_request_400 import MessageTooLong
@@ -199,12 +200,12 @@ async def plan(client, message):
         f"<b><u>🚫 ᴛʜɪs ᴜsᴇʀs ᴛʀʏ ᴛᴏ ᴄʜᴇᴄᴋ /plan</u> {temp.B_LINK}\n\n"
         f"- ɪᴅ - `{user_id}`\n- ɴᴀᴍᴇ - {users}</b>")
     btn = [[
-            InlineKeyboardButton('💎 ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ 💎', callback_data='buy_info'),
+            InlineKeyboardButton('💎 ' + await _ui_label(user_id, 'buy') + ' 💎', callback_data='buy_info'),
         ],[
-            InlineKeyboardButton('🎁 ʀᴇꜰᴇʀ ꜰʀɪᴇɴᴅꜱ', callback_data='reffff'),
-            InlineKeyboardButton('🆓 ꜰʀᴇᴇ ᴛʀɪᴀʟ', callback_data='give_trial')
+            InlineKeyboardButton('🎁 ' + await _ui_label(user_id, 'refer'), callback_data='reffff'),
+            InlineKeyboardButton('🆓 ' + await _ui_label(user_id, 'trial'), callback_data='give_trial')
         ],[
-            InlineKeyboardButton('❌ ᴄʟᴏꜱᴇ', callback_data='close_data')
+            InlineKeyboardButton('❌ ' + await _ui_label(user_id, 'back'), callback_data='close_data')
         ]]
     msg = await message.reply_text(
         text=script.BPREMIUM_TXT,
