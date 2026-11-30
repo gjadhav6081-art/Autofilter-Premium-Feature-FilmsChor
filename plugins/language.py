@@ -142,7 +142,7 @@ async def change_language_callback(client, query):
         logger.warning("Could not delete old language menu: %s", e)
     await _show_language_picker(query.message, query.from_user.id)
 
-@Client.on_callback_query(filters.regex(r"^lang:set:([a-z]{2}):(\\d+)$"))
+@Client.on_callback_query(filters.regex(r"^lang:set:([a-z]{2}):(\d+)$"))
 async def set_language_callback(client, query):
     match = query.matches[0]
     language, owner_id = match.group(1), int(match.group(2))
