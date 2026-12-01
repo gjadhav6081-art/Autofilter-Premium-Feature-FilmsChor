@@ -299,10 +299,6 @@ async def media_handler(bot, message):
     media.caption = message.caption or ""
     # Telegram supplies the actual duration (seconds) for uploaded video/audio media.
     media.duration = getattr(media, "duration", None)
-    # Preserve the largest original Telegram video thumbnail for search previews.
-    thumbs = getattr(media, "thumbs", None) or []
-    largest_thumb = max(thumbs, key=lambda item: (item.width or 0) * (item.height or 0), default=None)
-    media.thumb_file_id = getattr(largest_thumb, "file_id", None)
     success, info = await save_file(media)
     if not success:
         return
