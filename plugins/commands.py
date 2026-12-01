@@ -57,33 +57,6 @@ def _filmschor_filename(filename):
     return f"{stem} FilmsChor{extension}" if extension else f"{filename} FilmsChor"
 
 
-
-
-async def _send_indexed_media(client, chat_id, file_record, file_id, caption=None, protect_content=False, reply_markup=None):
-    """Copy the original database-channel message to preserve its exact media thumbnail."""
-    source_chat_id = getattr(file_record, "source_chat_id", None)
-    source_message_id = getattr(file_record, "source_message_id", None)
-    if source_chat_id and source_message_id:
-        try:
-            return await client.copy_message(
-                chat_id=chat_id,
-                from_chat_id=source_chat_id,
-                message_id=source_message_id,
-                caption=caption,
-                parse_mode=enums.ParseMode.HTML,
-                protect_content=protect_content,
-                reply_markup=reply_markup
-            )
-        except Exception as e:
-            logger.warning("Original source copy failed for %s; using cached media: %s", file_id, e)
-    return await client.send_cached_media(
-        chat_id=chat_id,
-        file_id=file_id,
-        caption=caption,
-        protect_content=protect_content,
-        reply_markup=reply_markup
-    )
-
 def _ensure_filmschor_caption(caption, filename):
     """Keep the existing caption and ensure the branded filename is visible in it."""
     branded_name = _filmschor_filename(filename)
@@ -479,8 +452,9 @@ async def start(client, message):
                         ]
                 else:
                     btn = [[InlineKeyboardButton('📌 ᴊᴏɪɴ ᴜᴘᴅᴀᴛᴇꜱ ᴄʜᴀɴɴᴇʟ 📌', url=UPDATE_CHNL_LNK)]]
-                msg = await _send_indexed_media(
-                    client, message.from_user.id, files1, file_id,
+                msg = await client.send_cached_media(
+                    chat_id=message.from_user.id,
+                    file_id=file_id,
                     caption=f_caption,
                     protect_content=False if is_premium else settings.get('file_secure', PROTECT_CONTENT),
                     reply_markup=InlineKeyboardMarkup(btn)
@@ -590,8 +564,9 @@ async def start(client, message):
             ]
     else:
         btn = [[InlineKeyboardButton('📌 ᴊᴏɪɴ ᴜᴘᴅᴀᴛᴇꜱ ᴄʜᴀɴɴᴇʟ 📌', url=UPDATE_CHNL_LNK)]]
-    msg = await _send_indexed_media(
-        client, message.from_user.id, files, file_id,
+    msg = await client.send_cached_media(
+        chat_id=message.from_user.id,
+        file_id=file_id,
         caption=f_caption,
         protect_content=False if is_premium else settings.get('file_secure', PROTECT_CONTENT),
         reply_markup=InlineKeyboardMarkup(btn)
