@@ -1055,7 +1055,7 @@ def generate_movie_message(movie_doc, base_name):
         )
         for quality in quality_values:
             quality = format_quality_label(quality.strip())
-            if quality and quality != "N/A":
+            if quality and quality.strip().upper() not in ("N/A", "NA", "NONE", "NULL"):
                 all_qualities.add(quality)
         if file["language"] != "N/A":
             all_languages.update(l.strip() for l in file["language"].split(",") if l.strip())
@@ -1143,7 +1143,7 @@ def generate_movie_message(movie_doc, base_name):
         return (1, label_order.get(str(label), 99), str(label).upper())
 
     quality_str = ", ".join(sorted(all_qualities, key=quality_sort_key))
-    quality_line = f"🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality_str}</b>" if quality_str else ""
+    quality_line = f"🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality_str or 'N/A'}</b>"
     language_str = ", ".join(sorted(all_languages)) if all_languages else "N/A"
     # Do not use file-level tags: they are not proof of streaming availability.
     ott_str = str(movie_doc.get("ott_platform") or "N/A").strip() or "N/A"
