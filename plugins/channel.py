@@ -1142,7 +1142,8 @@ def generate_movie_message(movie_doc, base_name):
         label_order = {"WEB-DL": 0, "HDTC": 1, "HDT": 2, "HEVC": 3, "ORG": 4, "HDRip": 5, "V2": 6}
         return (1, label_order.get(str(label), 99), str(label).upper())
 
-    quality_str = ", ".join(sorted(all_qualities, key=quality_sort_key)) if all_qualities else "N/A"
+    quality_str = ", ".join(sorted(all_qualities, key=quality_sort_key))
+    quality_line = f"🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality_str}</b>" if quality_str else ""
     language_str = ", ".join(sorted(all_languages)) if all_languages else "N/A"
     # Do not use file-level tags: they are not proof of streaming availability.
     ott_str = str(movie_doc.get("ott_platform") or "N/A").strip() or "N/A"
@@ -1165,6 +1166,7 @@ def generate_movie_message(movie_doc, base_name):
         runtime=runtime,
         ott=ott_str,
         quality=quality_str,
+        quality_line=quality_line,
         language=language_str,
         episodes=epi_block,
         rating=rating,
