@@ -299,10 +299,6 @@ async def media_handler(bot, message):
     media.caption = message.caption or ""
     # Telegram supplies the actual duration (seconds) for uploaded video/audio media.
     media.duration = getattr(media, "duration", None)
-    # Keep the original channel message reference so delivery can copy
-    # the media with its original Telegram thumbnail/cover intact.
-    media.source_chat_id = message.chat.id
-    media.source_message_id = message.id
     success, info = await save_file(media)
     if not success:
         return
