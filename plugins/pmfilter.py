@@ -2049,7 +2049,23 @@ async def auto_filter(client, msg, spoll=False):
 
         sent = None
         try:
-            if imdb and imdb.get('poster'):
+            # Prefer the exact thumbnail uploaded with the database video.
+            # Reusing its Telegram file_id avoids generating a smaller/compressed copy.
+            db_thumb = getattr(files[0], 'thumb_file_id', None)
+            if db_thumb:
+                try:
+                    sent = await message.reply_photo(
+                        photo=db_thumb,
+                        caption=cap,
+                        reply_markup=InlineKeyboardMarkup(btn),
+                        parse_mode=enums.ParseMode.HTML
+                    )
+                    if m:
+                        await m.delete()
+                except Exception as thumb_error:
+                    logger.warning("Database thumbnail preview failed; using poster fallback: %s", thumb_error)
+
+            if sent is None and imdb and imdb.get('poster'):
                 try:
                     if TMDB_ON_SEARCH:
                         photo = imdb.get('backdrop') if imdb.get('backdrop') and LANDSCAPE_POSTER else imdb.get('poster')
@@ -2067,7 +2083,7 @@ async def auto_filter(client, msg, spoll=False):
                 except Exception as e:
                     logger.exception(e)
                     sent = await message.reply_text(text=cap, reply_markup=InlineKeyboardMarkup(btn), disable_web_page_preview=True, parse_mode=enums.ParseMode.HTML)
-            else:
+            elif sent is None:
                 sent = await message.reply_text(text=cap, reply_markup=InlineKeyboardMarkup(btn), disable_web_page_preview=True, parse_mode=enums.ParseMode.HTML)
                 if m:
                     await m.delete()
