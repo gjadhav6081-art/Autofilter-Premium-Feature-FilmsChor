@@ -228,7 +228,7 @@ Mᴇꜱꜱᴀɢᴇ : <b>{}</b>"""
 <blockquote>🎭 ɢᴇɴʀᴇs  : <b>{genres}</b>
 🍿 ᴏᴛᴛ       : <b>{ott}</b>
 ⏱️ ʀᴜɴᴛɪᴍᴇ  : <b>{runtime}</b>
-🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality}</b>
+{quality_line}
 🔉 ᴀᴜᴅɪᴏ     : <b>{language}</b>
 🌟 ʀᴀᴛɪɴɢ     : <b>{rating}</b>
 {episodes}</blockquote>─┉─•✦•─┉─
