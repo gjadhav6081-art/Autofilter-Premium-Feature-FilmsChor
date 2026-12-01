@@ -217,6 +217,7 @@ BAD_WORDS = {
     "PrimeXOfficial"
     "Paglu"
     "ADDYRIPS"
+    "ADDYRI"
     
 } # Set of bad words to filter out
    
