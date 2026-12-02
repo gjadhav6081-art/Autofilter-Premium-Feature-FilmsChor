@@ -47,7 +47,6 @@ class Media(Document):
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
     duration = fields.IntField(allow_none=True)
-    cover = fields.StrField(allow_none=True)
 
     class Meta:
         indexes = ("$file_name",)
@@ -64,7 +63,6 @@ class Media2(Document):
     mime_type = fields.StrField(allow_none=True)
     caption = fields.StrField(allow_none=True)
     duration = fields.IntField(allow_none=True)
-    cover = fields.StrField(allow_none=True)
 
     class Meta:
         indexes = ("$file_name",)
@@ -128,13 +126,6 @@ async def save_file(media):
             mime_type=media.mime_type,
             caption=(media.caption.html if media.caption and INDEX_CAPTION else None),
             duration=(int(getattr(media, "duration", 0) or 0) or None),
-            cover=(
-                getattr(
-                    getattr(media, "video_cover", None) or getattr(media, "cover", None),
-                    "file_id",
-                    None,
-                ) if COVERX else None
-            ),
         )
     except ValidationError as e:
         logger.exception(f"[VALIDATION ERROR] '{file_name}' → {e}")
