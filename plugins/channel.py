@@ -536,8 +536,13 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                 # applied by editing that same post below.
         schedule_update(bot, base_name)
 
+# Telegram limits Bot API edits across a channel. Serialize cosmetic keyboard
+# styling so two new announcements cannot trigger overlapping edit requests.
+red_button_lock = asyncio.Lock()
+
+
 async def set_red_get_files_button(message_id, base_name, retries=3):
-    """Re-apply Telegram's red button style after every announcement send/edit."""
+    """Apply the red GET FILES style without racing concurrent announcements."""
     if not BOT_TOKEN or not message_id:
         logger.warning("Cannot apply red GET FILES button style: BOT_TOKEN/message_id missing.")
         return False
@@ -552,47 +557,64 @@ async def set_red_get_files_button(message_id, base_name, retries=3):
     api_url = f"https://api.telegram.org/bot{BOT_TOKEN}/editMessageReplyMarkup"
     timeout = aiohttp.ClientTimeout(total=15)
 
-    for attempt in range(1, retries + 1):
-        try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.post(
-                    api_url,
-                    json={
-                        "chat_id": MOVIE_UPDATE_CHANNEL,
-                        "message_id": message_id,
-                        "reply_markup": reply_markup
-                    }
-                ) as response:
-                    result = await response.json(content_type=None)
-                    description = str(result.get("description", "")).lower()
+    async with red_button_lock:
+        for attempt in range(1, retries + 1):
+            try:
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.post(
+                        api_url,
+                        json={
+                            "chat_id": MOVIE_UPDATE_CHANNEL,
+                            "message_id": message_id,
+                            "reply_markup": reply_markup
+                        }
+                    ) as response:
+                        result = await response.json(content_type=None)
+                        description = str(result.get("description", "")).lower()
 
-                    if response.status == 200 and result.get("ok"):
-                        logger.info("Red GET FILES button confirmed on announcement %s", message_id)
-                        return True
+                        if response.status == 200 and result.get("ok"):
+                            logger.info("Red GET FILES button confirmed on announcement %s", message_id)
+                            return True
 
-                    # Telegram returns this when the exact same red keyboard is already set.
-                    if "message is not modified" in description:
-                        logger.info("Red GET FILES button already active on announcement %s", message_id)
-                        return True
+                        # Telegram returns this when the exact same keyboard is already set.
+                        if "message is not modified" in description:
+                            logger.info("Red GET FILES button already active on announcement %s", message_id)
+                            return True
 
-                    logger.warning(
-                        "Red GET FILES attempt %s/%s failed for %s: HTTP %s - %s",
-                        attempt, retries, message_id, response.status, result
-                    )
-                    if response.status == 429:
-                        retry_after = int((result.get("parameters") or {}).get("retry_after") or 6)
-                        await asyncio.sleep(max(retry_after, 1) + 1)
-                        continue
-        except Exception:
-            logger.exception(
-                "Red GET FILES attempt %s/%s raised an error for announcement %s",
-                attempt, retries, message_id
-            )
+                        if response.status == 429:
+                            retry_after = int((result.get("parameters") or {}).get("retry_after") or 6)
+                            logger.warning(
+                                "Telegram rate-limited red button styling for %s; waiting %ss.",
+                                message_id, retry_after
+                            )
+                            if attempt < retries:
+                                await asyncio.sleep(max(retry_after, 1) + 1)
+                                continue
+                            return False
 
-        if attempt < retries:
-            await asyncio.sleep(2)
+                        # A missing/invalid message ID cannot be fixed by retrying.
+                        if "message_id_invalid" in description or "message to edit not found" in description:
+                            logger.warning(
+                                "Skipping red button styling: announcement %s is no longer editable. "
+                                "The original GET FILES URL button remains on the post.",
+                                message_id
+                            )
+                            return False
 
-    logger.error("Could not confirm red GET FILES button after %s attempts for %s", retries, message_id)
+                        logger.warning(
+                            "Red GET FILES attempt %s/%s failed for %s: HTTP %s - %s",
+                            attempt, retries, message_id, response.status, result
+                        )
+            except Exception:
+                logger.exception(
+                    "Red GET FILES attempt %s/%s raised an error for announcement %s",
+                    attempt, retries, message_id
+                )
+
+            if attempt < retries:
+                await asyncio.sleep(2)
+
+    logger.warning("Red GET FILES styling could not be confirmed for announcement %s.", message_id)
     return False
 
 
