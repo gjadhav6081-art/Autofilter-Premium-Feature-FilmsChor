@@ -219,6 +219,7 @@ BAD_WORDS = {
     "ADDYRIPS",
     "ADDYRI",
     "PrimeXOfficia",
+    "PrimeX",
     
 } # Set of bad words to filter out
    
