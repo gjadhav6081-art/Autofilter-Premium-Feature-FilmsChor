@@ -1286,7 +1286,7 @@ def generate_movie_message(movie_doc, base_name):
             intervals = []
             for ep in episodes:
                 value = str(ep).strip()
-                match = re.fullmatch(r"(\\d+)\\s*[-–]\\s*(\\d+)", value)
+                match = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", value)
                 if match:
                     first, last = int(match.group(1)), int(match.group(2))
                     intervals.append((min(first, last), max(first, last)))
