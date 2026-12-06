@@ -240,33 +240,43 @@ async def get_search_results(chat_id, query, file_type=None, max_results=None, o
     return files, next_offset, total_results
 
 async def get_bad_files(query, file_type=None):
-    query = query.strip()
+    """Find indexed files by a safe, flexible filename/caption keyword query."""
+    query = str(query or "").strip()
     if not query:
-        raw_pattern = '.'
-    elif ' ' not in query:
-        raw_pattern = r"(\b|[\.\+\-_])" + query + r"(\b|[\.\+\-_])"
-    else:
-        raw_pattern = query.replace(" ", r".*[\s\.\+\-_()]")
+        return [], 0
+
+    # Escape user input so punctuation is treated literally, not as regex syntax.
+    tokens = [re.escape(part) for part in query.split() if part]
+    if not tokens:
+        return [], 0
+    separator = r"[\s.\+_()\-]*"
+    raw_pattern = separator.join(tokens)
+
     try:
         regex = re.compile(raw_pattern, flags=re.IGNORECASE)
-    except:
-        return []
+    except re.error:
+        return [], 0
+
     if USE_CAPTION_FILTER:
-        filter = {'$or': [{'file_name': regex}, {'caption': regex}]}
+        db_filter = {"$or": [{"file_name": regex}, {"caption": regex}]}
     else:
-        filter = {'file_name': regex}
+        db_filter = {"file_name": regex}
     if file_type:
-        filter['file_type'] = file_type
-    cursor1 = Media.find(filter).sort('$natural', -1)
-    files1 = await cursor1.to_list(length=(await Media.count_documents(filter)))
+        db_filter["file_type"] = file_type
+
+    # Avoid count_documents() followed by a second full regex scan. Fetch a
+    # bounded result set directly; this keeps /deletefiles responsive on large DBs.
+    cursor1 = Media.find(db_filter).sort("$natural", -1)
+    files1 = await cursor1.to_list(length=2000)
+
     if MULTIPLE_DB:
-        cursor2 = Media2.find(filter).sort('$natural', -1)
-        files2 = await cursor2.to_list(length=(await Media2.count_documents(filter)))
+        cursor2 = Media2.find(db_filter).sort("$natural", -1)
+        files2 = await cursor2.to_list(length=2000)
         files = files1 + files2
     else:
         files = files1
-    total_results = len(files)
-    return files, total_results
+
+    return files, len(files)
 
 
 async def get_file_details(query):
