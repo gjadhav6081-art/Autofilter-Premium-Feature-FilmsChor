@@ -373,7 +373,9 @@ async def media_handler(bot, message):
     # Telegram supplies the actual duration (seconds) for uploaded video/audio media.
     media.duration = getattr(media, "duration", None)
     success, info = await save_file(media)
-    if not success:
+    # A duplicate DB record can still be missing from the public movie post.
+    # Continue for duplicate result code 0 so the announcement gets reconciled.
+    if not success and info != 0:
         return
 
     try:
@@ -1021,6 +1023,32 @@ async def verify_movie_post_after_send(bot, base_name):
                 return
 
             files = movie_doc.get("files", [])
+
+            # The initial announcement may have been created from one upload
+            # while other qualities were already indexed in Telegram DB.
+            # Re-scan both configured DBs after posting and merge missing files.
+            scanned_files = await scan_database_files_for_title(base_name)
+            known_names = {
+                str(item.get("filename") or "").casefold()
+                for item in files
+            }
+            newly_found = [
+                item for item in scanned_files
+                if str(item.get("filename") or "").casefold() not in known_names
+            ]
+            if newly_found:
+                files.extend(newly_found)
+                changed = True
+                logger.info(
+                    "Post-send DB reconciliation found %s additional file(s) for '%s'.",
+                    len(newly_found), base_name
+                )
+            else:
+                logger.info(
+                    "Post-send DB reconciliation found no additional files for '%s' (scanned %s).",
+                    base_name, len(scanned_files)
+                )
+
             for item in files:
                 filename = str(item.get("filename") or "")
                 caption = str(item.get("caption") or "")
