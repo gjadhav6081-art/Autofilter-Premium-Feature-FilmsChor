@@ -258,7 +258,7 @@ async def get_bad_files(query, file_type=None):
     if not query_words:
         return [], 0
 
-    prefix_regex = re.compile(r"^" + re.escape(query_words[0]), re.IGNORECASE)
+    prefix_regex = re.compile(r"^" + re.escape(query_words[0]))  # case-sensitive so MongoDB can use the index
     db_filter = {"file_name": prefix_regex}
     if file_type:
         db_filter["file_type"] = file_type
