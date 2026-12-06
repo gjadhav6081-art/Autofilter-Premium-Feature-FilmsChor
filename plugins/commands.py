@@ -926,13 +926,37 @@ async def deletemultiplefiles(bot, message):
         keyword = message.text.split(" ", 1)[1]
     except:
         return await message.reply_text(f"<b>Hey {message.from_user.mention}, Give me a keyword along with the command to delete files.</b>")
-    k = await bot.send_message(chat_id=message.chat.id, text=f"<b>Fetching Files for your query {keyword} on DB... Please wait...</b>")
-    files, total = await get_bad_files(keyword)
+    keyword = keyword.strip()
+    if not keyword:
+        return await message.reply_text("<b>Give a valid keyword, e.g. /deletefiles Movie Name</b>")
+
+    k = await bot.send_message(
+        chat_id=message.chat.id,
+        text=f"<b>🔎 Searching database for: {html.escape(keyword)} ... Please wait.</b>",
+        parse_mode=enums.ParseMode.HTML
+    )
+    try:
+        files, total = await asyncio.wait_for(get_bad_files(keyword), timeout=60)
+    except asyncio.TimeoutError:
+        await k.edit_text(
+            "<b>⚠️ Database search is taking too long. Please try a shorter/more specific keyword.</b>",
+            parse_mode=enums.ParseMode.HTML
+        )
+        return
+    except Exception as e:
+        logger.exception("Could not search files for /deletefiles keyword '%s'", keyword)
+        await k.edit_text(
+            f"<b>❌ Database search failed: {html.escape(str(e))}</b>",
+            parse_mode=enums.ParseMode.HTML
+        )
+        return
+
     total = len(files)
     if total == 0:
-        await k.edit_text(f"<b>No files found for your query {keyword} !</b>")
-        await asyncio.sleep(DELETE_TIME)
-        await k.delete()
+        await k.edit_text(
+            f"<b>❌ No files found for: {html.escape(keyword)}</b>",
+            parse_mode=enums.ParseMode.HTML
+        )
         return
     await k.delete()
     btn = [[
