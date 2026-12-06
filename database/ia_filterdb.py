@@ -240,20 +240,17 @@ async def get_search_results(chat_id, query, file_type=None, max_results=None, o
     return files, next_offset, total_results
 
 async def get_bad_files(query, file_type=None):
-    """Find files for /deletefiles using the indexed filename prefix.
+    """Find indexed files for /deletefiles using raw Mongo documents.
 
-    MongoDB can use the file_name index efficiently for a simple anchored
-    prefix. Matching every word in a multi-word regex can force a collection
-    scan on large databases, which caused /deletefiles to time out.
+    Umongo's Media.find() returns document objects, not plain dictionaries.
+    The old implementation called item.get(...), which raised KeyError('get').
+    Read through the underlying Motor collections so every result is a dict.
     """
     query = str(query or "").strip()
     if not query:
         return [], 0
 
-    # Filenames are normalized to single spaces when saved. Use a
-    # case-insensitive, index-friendly prefix (character classes rather than
-    # Mongo's /i option), then verify all query words in Python.
-    normalized_query = re.sub(r"\s+", " ", query).strip()
+    normalized_query = re.sub(r"\\s+", " ", query).strip()
     query_words = normalized_query.casefold().split()
     if not query_words:
         return [], 0
@@ -271,11 +268,12 @@ async def get_bad_files(query, file_type=None):
         db_filter["file_type"] = file_type
 
     async def fetch_matches(model):
-        cursor = model.find(db_filter).limit(50000)
+        # Use the raw Motor collection: results are normal dictionaries.
+        cursor = model.collection.find(db_filter).limit(50000)
         candidates = await cursor.to_list(length=50000)
         matches = []
         for item in candidates:
-            name = re.sub(r"\s+", " ", str(item.get("file_name", ""))).casefold()
+            name = re.sub(r"\\s+", " ", str(item.get("file_name", ""))).casefold()
             position = 0
             matched = True
             for word in query_words:
@@ -296,6 +294,12 @@ async def get_bad_files(query, file_type=None):
     files = results[0]
     if MULTIPLE_DB and len(results) > 1:
         files.extend(results[1])
+
+    # Avoid duplicate file IDs if the same record exists in both databases.
+    unique = {}
+    for item in files:
+        unique.setdefault(str(item.get("_id", "")), item)
+    files = [item for key, item in unique.items() if key]
     return files, len(files)
 
 
