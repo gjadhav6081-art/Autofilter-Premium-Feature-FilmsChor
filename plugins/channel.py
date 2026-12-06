@@ -405,18 +405,20 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
     # Different uploads can be classified inconsistently as #MOVIE and #SERIES
     # even when they have the same actual title. Reuse one announcement record
     # by matching the metadata title, preferring the existing SERIES post.
-    title_identity = re.sub(r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$", "", str(base_name or "")).strip()
+    title_identity = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", str(base_name or "")).strip()
     title_pattern = re.compile(
-        r"^\\s*" + re.escape(title_identity) +
-        r"(?:\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?)?\\s*$",
+        r"^\s*" + re.escape(title_identity) +
+        r"(?:\s*[\(\[]?(?:19|20)\d{2}[\)\]]?)?\s*$",
         re.IGNORECASE
     ) if title_identity else None
+    title_records_matched = False
     if title_pattern:
         try:
             title_matches = await db.movie_updates.find(
                 {"title": title_pattern}
             ).to_list(length=50)
             if title_matches:
+                title_records_matched = True
                 # Prefer the series record so episode data and its existing post
                 # remain the canonical announcement when a title was split.
                 canonical = next(
@@ -593,6 +595,8 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                 schedule_update(bot, base_name)
     else:
         if any(f["filename"] == filename for f in movie_doc["files"]):
+            if title_records_matched:
+                schedule_update(bot, base_name)
             return
         await db.movie_updates.update_one(
             {"_id": base_name},
