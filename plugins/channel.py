@@ -402,6 +402,86 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
     if not hasattr(db, 'movie_updates'):
         db.movie_updates = db.db.movie_updates
 
+    # Different uploads can be classified inconsistently as #MOVIE and #SERIES
+    # even when they have the same actual title. Reuse one announcement record
+    # by matching the metadata title, preferring the existing SERIES post.
+    title_identity = re.sub(r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$", "", str(base_name or "")).strip()
+    title_pattern = re.compile(
+        r"^\\s*" + re.escape(title_identity) +
+        r"(?:\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?)?\\s*$",
+        re.IGNORECASE
+    ) if title_identity else None
+    if title_pattern:
+        try:
+            title_matches = await db.movie_updates.find(
+                {"title": title_pattern}
+            ).to_list(length=50)
+            if title_matches:
+                # Prefer the series record so episode data and its existing post
+                # remain the canonical announcement when a title was split.
+                canonical = next(
+                    (doc for doc in title_matches if doc.get("tag") == "#SERIES"),
+                    next((doc for doc in title_matches if doc.get("message_id")), title_matches[0])
+                )
+                base_name = canonical["_id"]
+                media_info["tag"] = (
+                    "#SERIES" if any(doc.get("tag") == "#SERIES" for doc in title_matches)
+                    or media_info.get("tag") == "#SERIES" else "#MOVIE"
+                )
+                merged_files = []
+                seen_filenames = set()
+                for doc in title_matches:
+                    for item in doc.get("files", []):
+                        key = str(item.get("filename") or "").casefold()
+                        if key and key not in seen_filenames:
+                            seen_filenames.add(key)
+                            merged_files.append(item)
+                # Include the just-uploaded file before the regular duplicate check.
+                current_key = str(filename or "").casefold()
+                if current_key and current_key not in seen_filenames:
+                    merged_files.append({
+                        "filename": filename,
+                        "caption": caption or "",
+                        "processed": processed,
+                        "quality": media_info["quality"],
+                        "language": media_info["language"],
+                        "ott_platform": "N/A",
+                        "timestamp": datetime.now(),
+                        "tag": media_info["tag"],
+                        "season": media_info["season"],
+                        "episode": media_info["episode"],
+                        "duration_seconds": int(duration_seconds) if duration_seconds else None
+                    })
+                    seen_filenames.add(current_key)
+
+                duplicate_ids = [
+                    doc.get("message_id") for doc in title_matches
+                    if doc["_id"] != base_name and doc.get("message_id")
+                ]
+                await db.movie_updates.update_one(
+                    {"_id": base_name},
+                    {"$set": {"files": merged_files, "tag": media_info["tag"]}}
+                )
+                for duplicate in title_matches:
+                    if duplicate["_id"] == base_name:
+                        continue
+                    if duplicate.get("message_id"):
+                        try:
+                            await bot.delete_messages(MOVIE_UPDATE_CHANNEL, duplicate["message_id"])
+                        except Exception:
+                            logger.warning(
+                                "Could not remove duplicate announcement %s for %s",
+                                duplicate.get("message_id"), title_identity, exc_info=True
+                            )
+                    await db.movie_updates.delete_one({"_id": duplicate["_id"]})
+                if duplicate_ids:
+                    logger.info(
+                        "Merged %s duplicate title records into one announcement for '%s'",
+                        len(title_matches) - 1, title_identity
+                    )
+        except Exception:
+            logger.exception("Could not consolidate same-title announcement records for '%s'", title_identity)
+
     movie_doc = await db.movie_updates.find_one({"_id": base_name})
     global error_tmdb
     error_tmdb=False
