@@ -1280,33 +1280,40 @@ def generate_movie_message(movie_doc, base_name):
     if episodes_by_season:
         episode_lines = []
         for season, episodes in sorted(episodes_by_season.items(), key=lambda x: int(x[0])):
-            singles = []
-            ranges = []
-
+            # Normalize every episode entry to a numeric interval, then sort
+            # all intervals together. This prevents singles appearing before
+            # ranges (e.g. 1, 10, 19, 1-9, 10-18) in the channel caption.
+            intervals = []
             for ep in episodes:
-                if "-" in ep:
-                    ranges.append(ep)
-                else:
-                    try:
-                        singles.append(int(ep))
-                    except ValueError:
-                        ranges.append(ep)
+                value = str(ep).strip()
+                match = re.fullmatch(r"(\\d+)\\s*[-–]\\s*(\\d+)", value)
+                if match:
+                    first, last = int(match.group(1)), int(match.group(2))
+                    intervals.append((min(first, last), max(first, last)))
+                    continue
+                try:
+                    number = int(value)
+                    intervals.append((number, number))
+                except ValueError:
+                    logger.warning("Ignoring unrecognized episode value: %s", value)
 
-            singles.sort()
-            collapsed = []
-            start = end = None
-            for num in singles:
-                if start is None:
-                    start = end = num
-                elif num == end + 1:
-                    end = num
-                else:
-                    collapsed.append(str(start) if start == end else f"{start}-{end}")
-                    start = end = num
-            if start is not None:
-                collapsed.append(str(start) if start == end else f"{start}-{end}")
+            # Remove single episode entries already covered by a listed range,
+            # and duplicate intervals, while keeping separate adjacent ranges.
+            unique_intervals = sorted(set(intervals), key=lambda item: (item[0], item[1]))
+            filtered_intervals = []
+            for first, last in unique_intervals:
+                if first == last and any(
+                    other_first <= first <= other_last
+                    for other_first, other_last in unique_intervals
+                    if other_first != other_last
+                ):
+                    continue
+                filtered_intervals.append((first, last))
 
-            all_ep_parts = collapsed + sorted(ranges, key=lambda s: int(s.split("-")[0]))
+            all_ep_parts = [
+                str(first) if first == last else f"{first}-{last}"
+                for first, last in filtered_intervals
+            ]
             episode_lines.append(f"S{int(season)}: {', '.join(all_ep_parts)}")
 
         epi_str = ", ".join(episode_lines)
