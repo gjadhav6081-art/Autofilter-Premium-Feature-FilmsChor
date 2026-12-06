@@ -1274,7 +1274,7 @@ def generate_movie_message(movie_doc, base_name):
     # Keep the release year for matching/metadata lookup, but never show it
     # in the announcement's TITLE line.
     display_title = str(movie_doc.get("title") or base_name).strip()
-    display_title = re.sub(r"\\s*[([]?(?:19|20)\\d{2}[)]]?\\s*$", "", display_title).strip()
+    display_title = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", display_title).strip()
 
     return script.MOVIE_UPDATE_NOTIFY_TXT.format(
         poster_url=movie_doc.get("poster_url", ""),
