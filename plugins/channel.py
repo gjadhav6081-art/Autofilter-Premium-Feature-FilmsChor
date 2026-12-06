@@ -15,7 +15,7 @@ from database.users_chats_db import db
 from pyrogram import Client, filters, enums
 from info import CHANNELS, MOVIE_UPDATE_CHANNEL, LINK_PREVIEW, ABOVE_PREVIEW, BAD_WORDS, LANDSCAPE_POSTER, TMDB_POSTER, ADMINS, BOT_TOKEN
 from Script import script
-from database.ia_filterdb import save_file
+from database.ia_filterdb import save_file, Media, Media2, MULTIPLE_DB
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from utils import temp
 from pymongo.errors import PyMongoError, DuplicateKeyError
@@ -212,6 +212,55 @@ def extract_season_episode(filename: str) -> Tuple[Optional[int], Optional[str]]
     if m := EP_ONLY_SINGLE.search(source):
         return 1, str(int(m.group(1)))
     return None, None
+
+async def scan_database_files_for_title(base_name):
+    """Collect every matching movie/episode file already indexed in Telegram DB."""
+    tokens = [re.escape(token) for token in base_name.split() if token]
+    if not tokens:
+        return []
+
+    # Flexible separators allow dots/spaces/hyphens in the indexed filename.
+    pattern = re.compile(r".*".join(tokens), re.IGNORECASE)
+    query = {"file_name": pattern}
+    sources = [Media]
+    if MULTIPLE_DB:
+        sources.append(Media2)
+
+    matches = []
+    for source in sources:
+        try:
+            cursor = source.find(query)
+            records = await cursor.to_list(length=5000)
+            for record in records:
+                filename = str(getattr(record, "file_name", "") or "")
+                if not filename:
+                    continue
+                caption = str(getattr(record, "caption", "") or "")
+                info = extract_media_info(filename, caption)
+                if info["base_name"].casefold() != base_name.casefold():
+                    continue
+                matches.append({
+                    "filename": filename,
+                    "caption": caption,
+                    "processed": info["processed"],
+                    "quality": info["quality"],
+                    "language": info["language"],
+                    "ott_platform": "N/A",
+                    "timestamp": datetime.now(),
+                    "tag": info["tag"],
+                    "season": info["season"],
+                    "episode": info["episode"],
+                    "duration_seconds": int(getattr(record, "duration", 0) or 0) or None
+                })
+        except Exception:
+            logger.exception("Telegram DB scan failed for '%s'", base_name)
+
+    # Keep the first occurrence of each filename; same file can exist in both DBs.
+    unique = {}
+    for item in matches:
+        unique.setdefault(item["filename"].casefold(), item)
+    return list(unique.values())
+
 
 def schedule_update(bot, base_name, delay=5):
     if handle := pending_updates.get(base_name):
@@ -444,7 +493,9 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
         }
         try:
             await db.movie_updates.insert_one(movie_doc)
-            await send_movie_update(bot, base_name)
+            # Wait briefly so a multi-part upload can finish, then scan the full
+            # Telegram file database and publish one consolidated announcement.
+            schedule_update(bot, base_name, delay=8)
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
         except DuplicateKeyError:
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
@@ -727,6 +778,28 @@ async def _update_movie_message_locked(bot, base_name):
         movie_doc = await db.movie_updates.find_one({"_id": base_name})
         if not movie_doc:
             return
+
+        # Reconcile the announcement with every matching file already present
+        # in the Telegram database before sending or editing the channel post.
+        scanned_files = await scan_database_files_for_title(base_name)
+        existing_names = {
+            str(item.get("filename") or "").casefold()
+            for item in movie_doc.get("files", [])
+        }
+        missing_files = [
+            item for item in scanned_files
+            if item["filename"].casefold() not in existing_names
+        ]
+        if missing_files:
+            await db.movie_updates.update_one(
+                {"_id": base_name},
+                {"$push": {"files": {"$each": missing_files}}}
+            )
+            movie_doc["files"].extend(missing_files)
+            logger.info(
+                "Telegram DB scan added %s missing file(s) to '%s'",
+                len(missing_files), base_name
+            )
 
         text = generate_movie_message(movie_doc, base_name)
         buttons = InlineKeyboardMarkup([[
