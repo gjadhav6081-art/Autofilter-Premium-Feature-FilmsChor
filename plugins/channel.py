@@ -89,6 +89,7 @@ NAMED_REGEX = re.compile(r'\bSeason\s*0*(\d{1,2})[\s\-,:]*Ep(?:isode)?\s*0*(\d{1
 X_EPISODE_REGEX = re.compile(r'\b(\d{1,2})\s*[xX]\s*(\d{1,3})\b')
 EP_ONLY_RANGE = re.compile(r'\b(?:EP|Episode)\s*0*(\d{1,3})\s*[-–]\s*0*(\d{1,3})\b', re.IGNORECASE)
 EP_ONLY_SINGLE = re.compile(r'\b(?:EP|Episode)\s*0*(\d{1,3})\b', re.IGNORECASE)
+EP_SUFFIX_RANGE = re.compile(r'\b0*(\d{1,3})\s*[-–]\s*0*(\d{1,3})\s*(?:EP|Episode)\b', re.IGNORECASE)
 
 
 MEDIA_FILTER = filters.document | filters.video | filters.audio
@@ -206,6 +207,8 @@ def extract_season_episode(filename: str) -> Tuple[Optional[int], Optional[str]]
             return int(m.group(1)), str(int(m.group(2)))
     if m := EP_ONLY_RANGE.search(source):
         return 1, f"{int(m.group(1))}-{int(m.group(2))}"
+    if m := EP_SUFFIX_RANGE.search(source):
+        return 1, f"{int(m.group(1))}-{int(m.group(2))}"
     if m := EP_ONLY_SINGLE.search(source):
         return 1, str(int(m.group(1)))
     return None, None
@@ -224,31 +227,49 @@ def schedule_update(bot, base_name, delay=5):
 def extract_media_info(filename: str, caption: str):
     filename = normalize(clean_mentions_links(filename).title())
     caption_clean = clean_mentions_links(caption).lower() if caption else ""
-    unified = f"{caption_clean} {filename.lower()}".strip()
+    unified = f"{filename.lower()} {caption_clean}".strip()
 
     season = episode = year = None
     tag = "#MOVIE"
     processed_raw = base_raw = filename
     quality = get_qualities(filename, caption_clean)
     ott_platform = "N/A"  # Filled only from verified TMDB India streaming providers.
-
     language = extract_languages(filename, caption_clean)
 
-    season, episode = extract_season_episode(unified)
+    # Detect episode markers in the filename first. Searching caption + filename
+    # together can return a caption match whose index does not exist in filename,
+    # causing each episode batch to get a different/incorrect base title.
+    filename_episode_match = (
+        RANGE_REGEX.search(filename)
+        or SINGLE_REGEX.search(filename)
+        or NAMED_REGEX.search(filename)
+        or X_EPISODE_REGEX.search(filename)
+        or EP_ONLY_RANGE.search(filename)
+        or EP_SUFFIX_RANGE.search(filename)
+        or EP_ONLY_SINGLE.search(filename)
+    )
+    season, episode = extract_season_episode(filename)
+    if season is None:
+        season, episode = extract_season_episode(caption_clean)
+
     if season is not None:
         tag = "#SERIES"
-        if m := (RANGE_REGEX.search(unified) or SINGLE_REGEX.search(unified) or NAMED_REGEX.search(unified) or X_EPISODE_REGEX.search(unified) or EP_ONLY_RANGE.search(unified) or EP_ONLY_SINGLE.search(unified)):
-            match_str = m.group(0)
-            start_idx = filename.lower().find(match_str.lower())
-            end_idx = start_idx + len(match_str)
+        if filename_episode_match:
+            start_idx = filename_episode_match.start()
+            end_idx = filename_episode_match.end()
             processed_raw = filename[:end_idx]
             base_raw = filename[:start_idx]
-            if year_match := YEAR_PATTERN.search(filename.lower()[end_idx:]):
+            # Keep the year in the common series title, if it follows the episode marker.
+            if year_match := YEAR_PATTERN.search(filename[end_idx:]):
                 y = year_match.group(0)
-                yi = filename.lower().find(y, end_idx)
+                yi = filename.lower().find(y.lower(), end_idx)
                 if yi != -1:
-                    processed_raw = filename[:yi+4]
+                    processed_raw = filename[:yi + 4]
                     base_raw += f" {y}"
+        else:
+            # Episode information came from the caption; retain the cleaned filename
+            # as the shared series key rather than slicing it with a caption index.
+            base_raw = filename
     else:
         if year_match := YEAR_PATTERN.search(unified):
             year = year_match.group(0)
