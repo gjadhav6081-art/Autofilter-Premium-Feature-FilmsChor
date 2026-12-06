@@ -240,39 +240,52 @@ async def get_search_results(chat_id, query, file_type=None, max_results=None, o
     return files, next_offset, total_results
 
 async def get_bad_files(query, file_type=None):
-    """Fast prefix lookup for /deletefiles using the indexed file_name field."""
+    """Find files for /deletefiles using the indexed filename prefix.
+
+    MongoDB can use the file_name index efficiently for a simple anchored
+    prefix. Matching every word in a multi-word regex can force a collection
+    scan on large databases, which caused /deletefiles to time out.
+    """
     query = str(query or "").strip()
     if not query:
         return [], 0
 
-    # save_file() normalizes punctuation and whitespace before storing names.
-    # Build one simple, anchored prefix regex so MongoDB can use the existing
-    # file_name index instead of scanning the whole collection.
-    normalized_query = re.sub(r"\s+", " ", query).strip()
-    if not normalized_query:
+    # Filenames are normalized to single spaces when saved. Use the first
+    # query word as the indexed prefix, then apply the complete phrase filter
+    # in Python so punctuation/spacing variations do not require a slow regex.
+    normalized_query = re.sub(r"\\s+", " ", query).strip()
+    query_words = normalized_query.casefold().split()
+    if not query_words:
         return [], 0
 
-    raw_pattern = r"^" + re.escape(normalized_query) + r"(?:\s|$)"
-    try:
-        regex = re.compile(raw_pattern)  # case-sensitive to preserve index use
-    except re.error:
-        return [], 0
-
-    db_filter = {"file_name": regex}
+    prefix_regex = re.compile(r"^" + re.escape(query_words[0]), re.IGNORECASE)
+    db_filter = {"file_name": prefix_regex}
     if file_type:
         db_filter["file_type"] = file_type
 
-    # The bot is commonly configured in Single DB Mode. Avoid starting a
-    # secondary-DB query unless it is actually enabled.
-    find_tasks = [
-        Media.find(db_filter).sort("$natural", -1).limit(2000).to_list(length=2000)
-    ]
-    if MULTIPLE_DB:
-        find_tasks.append(
-            Media2.find(db_filter).sort("$natural", -1).limit(2000).to_list(length=2000)
-        )
+    async def fetch_matches(model):
+        cursor = model.find(db_filter).limit(20000)
+        candidates = await cursor.to_list(length=20000)
+        matches = []
+        for item in candidates:
+            name = re.sub(r"\\s+", " ", str(item.get("file_name", ""))).casefold()
+            position = 0
+            matched = True
+            for word in query_words:
+                position = name.find(word, position)
+                if position < 0:
+                    matched = False
+                    break
+                position += len(word)
+            if matched:
+                matches.append(item)
+        return matches
 
-    results = await asyncio.gather(*find_tasks)
+    tasks = [fetch_matches(Media)]
+    if MULTIPLE_DB:
+        tasks.append(fetch_matches(Media2))
+
+    results = await asyncio.gather(*tasks)
     files = results[0]
     if MULTIPLE_DB and len(results) > 1:
         files.extend(results[1])
