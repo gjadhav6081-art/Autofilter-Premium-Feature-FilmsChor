@@ -250,22 +250,29 @@ async def get_bad_files(query, file_type=None):
     if not query:
         return [], 0
 
-    # Filenames are normalized to single spaces when saved. Use the first
-    # query word as the indexed prefix, then apply the complete phrase filter
-    # in Python so punctuation/spacing variations do not require a slow regex.
+    # Filenames are normalized to single spaces when saved. Use a
+    # case-insensitive, index-friendly prefix (character classes rather than
+    # Mongo's /i option), then verify all query words in Python.
     normalized_query = re.sub(r"\\s+", " ", query).strip()
     query_words = normalized_query.casefold().split()
     if not query_words:
         return [], 0
 
-    prefix_regex = re.compile(r"^" + re.escape(query_words[0]))  # case-sensitive so MongoDB can use the index
+    first_word = query_words[0]
+    prefix_parts = []
+    for char in first_word:
+        if char.isalpha() and char.isascii():
+            prefix_parts.append(f"[{char.lower()}{char.upper()}]")
+        else:
+            prefix_parts.append(re.escape(char))
+    prefix_regex = re.compile(r"^" + "".join(prefix_parts))
     db_filter = {"file_name": prefix_regex}
     if file_type:
         db_filter["file_type"] = file_type
 
     async def fetch_matches(model):
-        cursor = model.find(db_filter).limit(20000)
-        candidates = await cursor.to_list(length=20000)
+        cursor = model.find(db_filter).limit(50000)
+        candidates = await cursor.to_list(length=50000)
         matches = []
         for item in candidates:
             name = re.sub(r"\\s+", " ", str(item.get("file_name", ""))).casefold()
