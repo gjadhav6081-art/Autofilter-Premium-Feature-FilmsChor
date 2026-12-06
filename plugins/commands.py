@@ -948,6 +948,64 @@ async def deletemultiplefiles(bot, message):
 
 
 
+@Client.on_callback_query(filters.regex(r"^killfilesdq#") & filters.user(ADMINS))
+async def confirm_delete_multiple_files(bot, query):
+    """Delete every indexed file matching the confirmed /deletefiles keyword."""
+    await query.answer()
+    keyword = query.data.split("#", 1)[1].strip()
+    if not keyword:
+        return await query.message.edit_text("<b>❌ Delete keyword missing. Please run /deletefiles again.</b>")
+
+    try:
+        files, _ = await get_bad_files(keyword)
+        if not files:
+            return await query.message.edit_text(
+                f"<b>ℹ️ No files remain for: {html.escape(keyword)}</b>",
+                reply_markup=None,
+                parse_mode=enums.ParseMode.HTML
+            )
+
+        deleted_count = 0
+        deleted_names = []
+        for file_doc in files:
+            file_id = file_doc.get("_id")
+            file_name = file_doc.get("file_name") or file_doc.get("filename")
+            if not file_id:
+                continue
+
+            result = await Media.collection.delete_one({"_id": file_id})
+            if not result.deleted_count and MULTIPLE_DB:
+                result = await Media2.collection.delete_one({"_id": file_id})
+
+            if result.deleted_count:
+                deleted_count += result.deleted_count
+                if file_name:
+                    deleted_names.append(file_name)
+
+        if deleted_names:
+            try:
+                from plugins.channel import sync_movie_updates_after_file_delete
+                await sync_movie_updates_after_file_delete(bot, deleted_names)
+            except Exception:
+                logger.exception("Could not sync movie announcements after /deletefiles")
+
+        await query.message.edit_text(
+            f"<b>✅ Delete operation completed.\\n"
+            f"Keyword: {html.escape(keyword)}\\n"
+            f"Deleted files: {deleted_count}\\n"
+            f"Not deleted: {max(len(files) - deleted_count, 0)}</b>",
+            reply_markup=None,
+            parse_mode=enums.ParseMode.HTML
+        )
+    except Exception as e:
+        logger.exception("Bulk file deletion failed for keyword '%s'", keyword)
+        await query.message.edit_text(
+            f"<b>❌ Could not complete deletion: {html.escape(str(e))}</b>",
+            reply_markup=None,
+            parse_mode=enums.ParseMode.HTML
+        )
+
+
 async def _delete_later(msg, seconds):
     await asyncio.sleep(seconds)
     try:
