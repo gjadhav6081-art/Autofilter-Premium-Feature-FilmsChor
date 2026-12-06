@@ -245,14 +245,16 @@ async def get_bad_files(query, file_type=None):
     if not query:
         return [], 0
 
-    # Filenames are normalized on save (punctuation becomes spaces). Match the
-    # title at the beginning so MongoDB can use the existing file_name index.
-    tokens = [re.escape(part) for part in query.split() if part]
-    if not tokens:
+    # save_file() normalizes punctuation and whitespace before storing names.
+    # Build one simple, anchored prefix regex so MongoDB can use the existing
+    # file_name index instead of scanning the whole collection.
+    normalized_query = re.sub(r"\s+", " ", query).strip()
+    if not normalized_query:
         return [], 0
-    raw_pattern = r"^" + r"[\s._+()\-]*".join(tokens)
+
+    raw_pattern = r"^" + re.escape(normalized_query) + r"(?:\s|$)"
     try:
-        regex = re.compile(raw_pattern)  # deliberately case-sensitive for index use
+        regex = re.compile(raw_pattern)  # case-sensitive to preserve index use
     except re.error:
         return [], 0
 
@@ -260,12 +262,14 @@ async def get_bad_files(query, file_type=None):
     if file_type:
         db_filter["file_type"] = file_type
 
+    # The bot is commonly configured in Single DB Mode. Avoid starting a
+    # secondary-DB query unless it is actually enabled.
     find_tasks = [
-        Media.find(db_filter).limit(2000).to_list(length=2000)
+        Media.find(db_filter).sort("$natural", -1).limit(2000).to_list(length=2000)
     ]
     if MULTIPLE_DB:
         find_tasks.append(
-            Media2.find(db_filter).limit(2000).to_list(length=2000)
+            Media2.find(db_filter).sort("$natural", -1).limit(2000).to_list(length=2000)
         )
 
     results = await asyncio.gather(*find_tasks)
