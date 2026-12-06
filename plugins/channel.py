@@ -326,13 +326,16 @@ def extract_media_info(filename: str, caption: str):
             if year_idx != -1:
                 processed_raw = filename[:year_idx + 4]
                 base_raw = processed_raw
-        else:
-            if qual_match := QUALITY_PATTERN.search(unified):
-                qual_str = qual_match.group(0)
-                qual_idx = filename.lower().find(qual_str.lower())
-                if qual_idx != -1:
-                    processed_raw = filename[:qual_idx]
+            else:
+                # Year may be present only in the caption. Still strip technical
+                # filename suffixes so the movie title is detected from its name.
+                if qual_match := QUALITY_PATTERN.search(filename):
+                    processed_raw = filename[:qual_match.start()]
                     base_raw = processed_raw
+        else:
+            if qual_match := QUALITY_PATTERN.search(filename):
+                processed_raw = filename[:qual_match.start()]
+                base_raw = processed_raw
 
     base_name = normalize(remove_ignored_words(normalize(base_raw)))
     if year and year not in base_name:
@@ -1268,10 +1271,10 @@ def generate_movie_message(movie_doc, base_name):
         if online_languages:
             language_str = online_languages
 
-    display_title = movie_doc.get("title") or base_name
-    year = movie_doc.get("year")
-    if year and str(year) not in str(display_title):
-        display_title = f"{display_title} ({year})"
+    # Keep the release year for matching/metadata lookup, but never show it
+    # in the announcement's TITLE line.
+    display_title = str(movie_doc.get("title") or base_name).strip()
+    display_title = re.sub(r"\\s*[([]?(?:19|20)\\d{2}[)]]?\\s*$", "", display_title).strip()
 
     return script.MOVIE_UPDATE_NOTIFY_TXT.format(
         poster_url=movie_doc.get("poster_url", ""),
