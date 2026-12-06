@@ -253,7 +253,7 @@ async def get_bad_files(query, file_type=None):
     # Filenames are normalized to single spaces when saved. Use a
     # case-insensitive, index-friendly prefix (character classes rather than
     # Mongo's /i option), then verify all query words in Python.
-    normalized_query = re.sub(r"\\s+", " ", query).strip()
+    normalized_query = re.sub(r"\s+", " ", query).strip()
     query_words = normalized_query.casefold().split()
     if not query_words:
         return [], 0
@@ -275,7 +275,7 @@ async def get_bad_files(query, file_type=None):
         candidates = await cursor.to_list(length=50000)
         matches = []
         for item in candidates:
-            name = re.sub(r"\\s+", " ", str(item.get("file_name", ""))).casefold()
+            name = re.sub(r"\s+", " ", str(item.get("file_name", ""))).casefold()
             position = 0
             matched = True
             for word in query_words:
