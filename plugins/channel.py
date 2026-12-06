@@ -388,7 +388,10 @@ async def process_and_send_update(bot, filename, caption, duration_seconds=None)
         base_name = media_info["base_name"]
         processed = media_info["processed"]
 
-        lock = locks[base_name]
+        # Serialize uploads by title without the release year so differently
+        # classified batches cannot race and create parallel announcement docs.
+        lock_title = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", base_name).strip().casefold()
+        lock = locks[lock_title or base_name.casefold()]
         async with lock:
             await _process_with_lock(bot, filename, caption, media_info, base_name, processed, duration_seconds)
     except PyMongoError as e:
