@@ -1303,16 +1303,18 @@ def generate_movie_message(movie_doc, base_name):
             quality = format_quality_label(quality.strip())
             if quality and quality.strip().upper() not in ("N/A", "NA", "NONE", "NULL"):
                 all_qualities.add(quality)
-        if file["language"] != "N/A":
-            all_languages.update(l.strip() for l in file["language"].split(",") if l.strip())
-        if file["ott_platform"] != "N/A":
-            platforms = [p.strip() for p in file["ott_platform"].split("|") if p.strip()]
+        language = str(file.get("language") or "N/A")
+        if language != "N/A":
+            all_languages.update(l.strip() for l in language.split(",") if l.strip())
+        ott_platform = str(file.get("ott_platform") or "N/A")
+        if ott_platform != "N/A":
+            platforms = [p.strip() for p in ott_platform.split("|") if p.strip()]
             all_ott_platforms.update(platforms)
-        if file["tag"]:
+        if file.get("tag"):
             all_tags.add(file["tag"])
         if file.get("season") and file.get("episode"):
-            season = file["season"]
-            episode = file["episode"]
+            season = file.get("season")
+            episode = file.get("episode")
             episodes_by_season[season].add(episode)
 
     primary_tag = "#SERIES" if "#SERIES" in all_tags else "#MOVIE"
