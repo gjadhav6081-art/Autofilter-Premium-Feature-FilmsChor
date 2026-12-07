@@ -1540,13 +1540,13 @@ async def refresh_all_movie_metadata(bot, message):
                     # Match an older canonical title record even if punctuation,
                     # casing or the release-year suffix differs.
                     identity = re.sub(
-                        r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$",
+                        r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$",
                         "", base_name
                     ).strip()
                     if identity:
                         title_pattern = re.compile(
-                            r"^\\s*" + re.escape(identity) +
-                            r"(?:\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?)?\\s*$",
+                            r"^\s*" + re.escape(identity) +
+                            r"(?:\s*[\(\[]?(?:19|20)\d{2}[\)\]]?)?\s*$",
                             re.IGNORECASE
                         )
                         existing = await db.movie_updates.find_one({"title": title_pattern})
