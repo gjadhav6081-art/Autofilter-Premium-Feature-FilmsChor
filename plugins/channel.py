@@ -1339,22 +1339,39 @@ def generate_movie_message(movie_doc, base_name):
                 except ValueError:
                     logger.warning("Ignoring unrecognized episode value: %s", value)
 
-            # Remove single episode entries already covered by a listed range,
-            # and duplicate intervals, while keeping separate adjacent ranges.
+            # Keep explicitly supplied ranges separate (e.g. 1-7, 8-15),
+            # but compact consecutive individual episode numbers (1,2,...,8)
+            # into one readable range (1-8).
             unique_intervals = sorted(set(intervals), key=lambda item: (item[0], item[1]))
-            filtered_intervals = []
-            for first, last in unique_intervals:
-                if first == last and any(
-                    other_first <= first <= other_last
-                    for other_first, other_last in unique_intervals
-                    if other_first != other_last
-                ):
-                    continue
-                filtered_intervals.append((first, last))
+            explicit_ranges = [
+                (first, last) for first, last in unique_intervals if first != last
+            ]
+            single_numbers = sorted({
+                first for first, last in unique_intervals
+                if first == last and not any(
+                    range_start <= first <= range_end
+                    for range_start, range_end in explicit_ranges
+                )
+            })
 
+            compact_singles = []
+            if single_numbers:
+                range_start = previous = single_numbers[0]
+                for number in single_numbers[1:]:
+                    if number == previous + 1:
+                        previous = number
+                        continue
+                    compact_singles.append((range_start, previous))
+                    range_start = previous = number
+                compact_singles.append((range_start, previous))
+
+            display_intervals = sorted(
+                set(explicit_ranges + compact_singles),
+                key=lambda item: (item[0], item[1])
+            )
             all_ep_parts = [
                 str(first) if first == last else f"{first}-{last}"
-                for first, last in filtered_intervals
+                for first, last in display_intervals
             ]
             episode_lines.append(f"S{int(season)}: {', '.join(all_ep_parts)}")
 
