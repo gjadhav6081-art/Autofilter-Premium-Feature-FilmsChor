@@ -1405,10 +1405,17 @@ def generate_movie_message(movie_doc, base_name):
         if online_languages:
             language_str = online_languages
 
-    # Keep the release year for matching/metadata lookup, but never show it
-    # in the announcement's TITLE line.
+    # Show the release year in the announcement title whenever it is
+    # available from the uploaded filename/database or saved metadata.
     display_title = str(movie_doc.get("title") or base_name).strip()
     display_title = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", display_title).strip()
+    release_year = str(
+        movie_doc.get("year")
+        or (YEAR_PATTERN.search(str(base_name or "")).group(0)
+            if YEAR_PATTERN.search(str(base_name or "")) else "")
+    ).strip()
+    if release_year and release_year not in display_title:
+        display_title = f"{display_title} ({release_year})"
 
     return script.MOVIE_UPDATE_NOTIFY_TXT.format(
         poster_url=movie_doc.get("poster_url", ""),
