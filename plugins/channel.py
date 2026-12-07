@@ -1344,9 +1344,9 @@ def generate_movie_message(movie_doc, base_name):
             ]
             episode_lines.append(f"S{int(season)}: {', '.join(all_ep_parts)}")
 
-        epi_str = ", ".join(episode_lines)
+        epi_str = " | ".join(episode_lines)
         if epi_str:
-            epi_block = f"📺 ᴇᴘɪsᴏᴅᴇs : <b>{epi_str}</b>"
+            epi_block = f"📺 EPISODES: <b>{epi_str}</b>"
 
     genres = movie_doc.get("genres", "N/A")
     if isinstance(genres, (list, tuple, set)):
