@@ -1456,7 +1456,7 @@ async def refresh_all_movie_metadata(bot, message):
     if not hasattr(db, "movie_updates"):
         db.movie_updates = db.db.movie_updates
 
-    checked = updated = posted = failed = post_failed = 0
+    checked = updated = posted = failed = post_failed = posts_reconciled = 0
     stopped = False
     refresh_state = db.db["movie_refresh_state"]
     saved_state = await refresh_state.find_one({"_id": "metadata_refresh"})
@@ -1552,6 +1552,20 @@ async def refresh_all_movie_metadata(bot, message):
                         existing = await db.movie_updates.find_one({"title": title_pattern})
 
                 if existing and existing.get("message_id"):
+                    # The channel post exists, but its saved file list may be stale.
+                    # update_movie_message rescans both Telegram DBs, merges every
+                    # missing quality/episode, and edits this same channel post.
+                    await update_movie_message(bot, existing["_id"])
+                    latest = await db.movie_updates.find_one({"_id": existing["_id"]})
+                    if latest and latest.get("message_id"):
+                        posts_reconciled += 1
+                    else:
+                        post_failed += 1
+                        logger.error(
+                            "Refresh could not reconcile existing channel post for DB title '%s'.",
+                            base_name
+                        )
+                    await asyncio.sleep(1)
                     continue
 
                 missing_posts_found += 1
@@ -1562,12 +1576,12 @@ async def refresh_all_movie_metadata(bot, message):
                     existing = await db.movie_updates.find_one({"_id": base_name})
                     if not existing:
                         identity = re.sub(
-                            r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$",
+                            r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$",
                             "", base_name
                         ).strip()
                         if identity:
                             existing = await db.movie_updates.find_one({
-                                "title": re.compile(r"^" + re.escape(identity), re.IGNORECASE)
+                                "title": re.compile(r"^\s*" + re.escape(identity), re.IGNORECASE)
                             })
 
                 if existing and not existing.get("message_id"):
@@ -1788,6 +1802,7 @@ async def refresh_all_movie_metadata(bot, message):
             f"Telegram DB titles scanned: {len(database_titles)}\\n"
             f"Missing channel posts found: {missing_posts_found}\\n"
             f"Missing channel posts created: {missing_posts_created}\\n"
+            f"Existing channel posts reconciled/edited: {posts_reconciled}\\n"
             f"Movies checked: {checked}\\n"
             f"Metadata updated: {updated}\\n"
             f"Channel posts refreshed: {posted}\\n"
