@@ -1025,8 +1025,8 @@ async def update_movie_message(bot, base_name):
 
 
 async def verify_movie_post_after_send(bot, base_name):
-    """Second-pass audit for fields missed during the initial announcement."""
-    await asyncio.sleep(12)
+    """Re-scan Telegram DB 15 seconds after posting and edit the same announcement if anything is missing."""
+    await asyncio.sleep(15)
     changed = False
     try:
         async with locks[base_name]:
