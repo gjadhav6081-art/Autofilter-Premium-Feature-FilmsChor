@@ -1785,6 +1785,9 @@ async def refresh_all_movie_metadata(bot, message):
         result_title = "⏹️ Refresh stopped." if stopped else "✅ Refresh complete!"
         await status.edit_text(
             f"<b>{result_title}\\n\\n"
+            f"Telegram DB titles scanned: {len(database_titles)}\\n"
+            f"Missing channel posts found: {missing_posts_found}\\n"
+            f"Missing channel posts created: {missing_posts_created}\\n"
             f"Movies checked: {checked}\\n"
             f"Metadata updated: {updated}\\n"
             f"Channel posts refreshed: {posted}\\n"
