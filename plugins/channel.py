@@ -1489,6 +1489,111 @@ async def refresh_all_movie_metadata(bot, message):
         return next((value for value in values if has_value(value)), None)
 
     try:
+        # Always scan the Telegram file database first. This catches titles that
+        # have indexed files but never received a movie_updates record/channel post.
+        database_titles = {}
+        media_sources = [Media]
+        if MULTIPLE_DB:
+            media_sources.append(Media2)
+
+        for source in media_sources:
+            async for record in source.find({}):
+                if refresh_stop_requested:
+                    stopped = True
+                    break
+                filename = str(getattr(record, "file_name", "") or "").strip()
+                if not filename:
+                    continue
+                caption = str(getattr(record, "caption", "") or "")
+                media_info = extract_media_info(filename, caption)
+                base_name = str(media_info.get("base_name") or "").strip()
+                if not base_name:
+                    continue
+                database_titles.setdefault(base_name.casefold(), {
+                    "base_name": base_name,
+                    "filename": filename,
+                    "caption": caption,
+                    "duration": getattr(record, "duration", None)
+                })
+            if stopped:
+                break
+
+        logger.info(
+            "Refresh database scan found %s unique movie/series title(s) across %s Telegram DB(s).",
+            len(database_titles), len(media_sources)
+        )
+        await status.edit_text(
+            f"<b>🔎 Telegram Database scan complete: {len(database_titles)} unique titles found.\\n"
+            f"Missing channel posts check ho rahe hain...</b>"
+        )
+
+        missing_posts_found = missing_posts_created = 0
+        for entry in database_titles.values():
+            if refresh_stop_requested:
+                stopped = True
+                break
+
+            base_name = entry["base_name"]
+            try:
+                existing = await db.movie_updates.find_one({"_id": base_name})
+                if not existing:
+                    # Match an older canonical title record even if punctuation,
+                    # casing or the release-year suffix differs.
+                    identity = re.sub(
+                        r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$",
+                        "", base_name
+                    ).strip()
+                    if identity:
+                        title_pattern = re.compile(
+                            r"^\\s*" + re.escape(identity) +
+                            r"(?:\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?)?\\s*$",
+                            re.IGNORECASE
+                        )
+                        existing = await db.movie_updates.find_one({"title": title_pattern})
+
+                if existing and existing.get("message_id"):
+                    continue
+
+                missing_posts_found += 1
+                if not existing:
+                    await process_and_send_update(
+                        bot, entry["filename"], entry["caption"], entry["duration"]
+                    )
+                    existing = await db.movie_updates.find_one({"_id": base_name})
+                    if not existing:
+                        identity = re.sub(
+                            r"\\s*[\\(\\[]?(?:19|20)\\d{2}[\\)\\]]?\\s*$",
+                            "", base_name
+                        ).strip()
+                        if identity:
+                            existing = await db.movie_updates.find_one({
+                                "title": re.compile(r"^" + re.escape(identity), re.IGNORECASE)
+                            })
+
+                if existing and not existing.get("message_id"):
+                    pending = pending_updates.get(existing["_id"])
+                    if pending and not pending.cancelled():
+                        pending.cancel()
+                    sent = await send_movie_update(bot, existing["_id"])
+                    latest = await db.movie_updates.find_one({"_id": existing["_id"]})
+                    if sent and latest and latest.get("message_id"):
+                        missing_posts_created += 1
+                    else:
+                        post_failed += 1
+                        logger.error(
+                            "Refresh could not create missing channel post for DB title '%s'.",
+                            base_name
+                        )
+                await asyncio.sleep(1)
+            except Exception:
+                failed += 1
+                logger.exception("Missing-post scan failed for DB title '%s'.", base_name)
+
+        logger.info(
+            "Refresh missing-post scan complete: found=%s created=%s",
+            missing_posts_found, missing_posts_created
+        )
+
         async for movie_doc in db.movie_updates.find(resume_query).sort("_id", 1):
             if refresh_stop_requested:
                 stopped = True
