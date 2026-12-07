@@ -42,6 +42,15 @@ IGNORE_WORDS = {
     "apple", "hoichoi", "sunnxt", "viki"
 }|BAD_WORDS
 
+# Genre words can also be legitimate parts of movie titles (e.g. "War",
+# "Family", "Action"). Do not delete them while deriving a title from a filename.
+IGNORE_WORDS -= {
+    "action", "adventure", "animation", "biography", "comedy", "crime",
+    "documentary", "drama", "family", "fantasy", "film-noir", "history",
+    "horror", "music", "musical", "mystery", "romance", "sci-fi", "sport",
+    "thriller", "war", "western"
+}
+
 # Constants
 CAPTION_LANGUAGES = {
     "hin": "Hindi", "hindi": "Hindi",
@@ -274,7 +283,10 @@ def schedule_update(bot, base_name, delay=5):
     )
 
 def extract_media_info(filename: str, caption: str):
-    filename = normalize(clean_mentions_links(filename).title())
+    # Preserve the uploader's original title casing (e.g. KGF, RRR, iPhone).
+    # Regex-based metadata detection below is case-insensitive, so title-casing
+    # the entire filename is unnecessary and damages proper names/acronyms.
+    filename = normalize(clean_mentions_links(filename))
     caption_clean = clean_mentions_links(caption).lower() if caption else ""
     unified = f"{filename.lower()} {caption_clean}".strip()
 
