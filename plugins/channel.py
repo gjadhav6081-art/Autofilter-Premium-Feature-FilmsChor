@@ -1719,13 +1719,22 @@ async def refresh_all_movie_metadata(bot, message):
                 year = first_value(imdb_details.get("year"), tmdb_details.get("year"), movie_doc.get("year"))
                 # Clear stale/guessed values when TMDB has no India streaming provider.
                 ott = tmdb_details.get("ott_platform") or "N/A"
-                imdb_id = first_value(imdb_details.get("imdb_id"), tmdb_details.get("imdb_id"))
-                imdb_url = first_value(
-                    imdb_details.get("url"),
-                    movie_doc.get("imdb_url"),
-                    f"https://www.imdb.com/title/{imdb_id}" if imdb_id else None,
-                    tmdb_details.get("tmdb_url")
-                )
+                imdb_id = str(first_value(
+                    imdb_details.get("imdb_id"), tmdb_details.get("imdb_id"),
+                    movie_doc.get("imdb_id"), ""
+                ) or "").strip()
+                if not re.fullmatch(r"tt\d+", imdb_id, re.IGNORECASE):
+                    imdb_id = ""
+                imdb_url = str(first_value(
+                    imdb_details.get("url"), movie_doc.get("imdb_url")
+                ) or "").strip()
+                if not re.fullmatch(
+                    r"https?://(?:www\.)?imdb\.com/title/tt\d+/?",
+                    imdb_url, re.IGNORECASE
+                ):
+                    imdb_url = f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
+                else:
+                    imdb_url = imdb_url.rstrip("/") + "/"
 
                 # If both sources returned no usable metadata, leave this movie
                 # untouched rather than counting a no-op as a successful refresh.
