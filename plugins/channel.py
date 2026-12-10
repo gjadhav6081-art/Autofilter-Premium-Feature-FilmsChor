@@ -1405,6 +1405,13 @@ def generate_movie_message(movie_doc, base_name):
             rating = f"{float(rating):.1f}/10"
         except (TypeError, ValueError):
             pass
+
+    # Link the displayed rating directly to the movie's IMDb title page.
+    # Never send users to a TMDB URL when the saved metadata has no IMDb page.
+    imdb_url = str(movie_doc.get("imdb_url") or "").strip()
+    if not re.match(r"^https?://(?:www\.)?imdb\.com/title/tt\d+", imdb_url, re.IGNORECASE):
+        imdb_url = ""
+    rating_link = f'<a href="{imdb_url}">{rating}</a>' if imdb_url and rating != "N/A" else rating
     # Show resolution qualities first, highest to lowest, then source/codec labels.
     # Example: 1080p, 720p, 480p, WEB-DL, HEVC.
     def quality_sort_key(label):
@@ -1448,7 +1455,7 @@ def generate_movie_message(movie_doc, base_name):
         quality_line=quality_line,
         language=language_str,
         episodes=epi_block,
-        rating=rating,
+        rating=rating_link,
         search_link=temp.B_LINK
     )
 
