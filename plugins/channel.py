@@ -575,7 +575,8 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
             "backup_poster_url": backup_poster_url,
             "is_landscape": True,
             "genres": genres,
-            "rating": details.get("rating") or "N/A",
+            # IMDb is the only valid source for the IMDb rating shown in the post.
+            "rating": imdb_details.get("rating") or "N/A",
             "runtime": format_uploaded_duration(duration_seconds) or "N/A",
             "imdb_id": imdb_details.get("imdb_id") or "",
             "imdb_url": imdb_details.get("url") or (
@@ -686,7 +687,11 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                 updates["title"] = title_candidate
             for field in ("genres", "rating", "year"):
                 current = movie_doc.get(field)
-                candidate = imdb_details.get(field) or tmdb_details.get(field)
+                # Never use TMDB vote_average as an IMDb rating.
+                candidate = (
+                    imdb_details.get("rating") if field == "rating"
+                    else imdb_details.get(field) or tmdb_details.get(field)
+                )
                 if candidate and current in (None, "", "N/A"):
                     if field == "genres" and not isinstance(candidate, str):
                         candidate = ", ".join(str(item) for item in candidate)
@@ -1715,7 +1720,8 @@ async def refresh_all_movie_metadata(bot, message):
                     else "no artwork"
                 )
 
-                rating = first_value(imdb_details.get("rating"), tmdb_details.get("rating"), movie_doc.get("rating"))
+                # Do not fall back to TMDB or an old cached value for IMDb ratings.
+                rating = imdb_details.get("rating")
                 year = first_value(imdb_details.get("year"), tmdb_details.get("year"), movie_doc.get("year"))
                 # Clear stale/guessed values when TMDB has no India streaming provider.
                 ott = tmdb_details.get("ott_platform") or "N/A"
