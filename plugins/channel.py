@@ -1410,9 +1410,9 @@ def generate_movie_message(movie_doc, base_name):
     # Never send users to a TMDB URL when the saved metadata has no IMDb page.
     imdb_url = str(movie_doc.get("imdb_url") or "").strip()
     imdb_id = str(movie_doc.get("imdb_id") or "").strip()
-    if not re.fullmatch(r"tt\\d+", imdb_id, re.IGNORECASE):
+    if not re.fullmatch(r"tt\d+", imdb_id, re.IGNORECASE):
         imdb_id = ""
-    if not re.fullmatch(r"https?://(?:www\\.)?imdb\\.com/title/tt\\d+/?", imdb_url, re.IGNORECASE):
+    if not re.fullmatch(r"https?://(?:www\.)?imdb\.com/title/tt\d+/?", imdb_url, re.IGNORECASE):
         imdb_url = f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
     else:
         imdb_url = imdb_url.rstrip("/") + "/"
