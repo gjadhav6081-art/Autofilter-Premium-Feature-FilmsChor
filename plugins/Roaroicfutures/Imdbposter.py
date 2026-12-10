@@ -391,8 +391,11 @@ async def _get_imdb_online_metadata(query, year=None, imdb_id=None):
 
         data = next((find_title_object(item) for item in objects if find_title_object(item)), None)
         if not data:
-            logger.warning("IMDb title JSON-LD metadata unavailable for %s", imdb_id)
-            return None
+            # IMDb sometimes serves a page without a recognizable Movie/TV JSON-LD
+            # node (or with a different schema). Continue parsing the HTML payload
+            # for the aggregate rating instead of aborting the whole lookup.
+            logger.warning("IMDb title JSON-LD title node unavailable for %s; trying page rating", imdb_id)
+            data = {}
 
         duration = data.get("duration") or ""
         duration_match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?", duration)
