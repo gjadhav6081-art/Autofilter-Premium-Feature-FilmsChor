@@ -1774,7 +1774,9 @@ async def refresh_all_movie_metadata(bot, message):
                 updates = {
                     "title": title,
                     "genres": genres or movie_doc.get("genres") or "N/A",
-                    "rating": rating if has_value(rating) else "N/A",
+                    # If IMDb temporarily blocks/omits its score, preserve the
+                    # previously saved value instead of wiping every channel rating.
+                    "rating": rating if has_value(rating) else (movie_doc.get("rating") or "N/A"),
                     "runtime": runtime or old_runtime or "N/A",
                     "year": year,
                     "ott_platform": ott,
