@@ -450,7 +450,7 @@ async def get_movie_details(query, id=False, file=None):
         details = {"title": str(query)} if (online_details or suggestion_match) else None
     if details and isinstance(suggestion_match, dict):
         suggested_id = str(suggestion_match.get("imdb_id") or "").strip()
-        if re.fullmatch(r"tt\\d+", suggested_id, re.IGNORECASE):
+        if re.fullmatch(r"tt\d+", suggested_id, re.IGNORECASE):
             details.setdefault("imdb_id", suggested_id)
             details.setdefault("url", f"https://www.imdb.com/title/{suggested_id}/")
             details.setdefault("year", suggestion_match.get("year"))
