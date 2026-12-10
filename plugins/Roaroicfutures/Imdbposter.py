@@ -411,9 +411,9 @@ async def _get_imdb_online_metadata(query, year=None, imdb_id=None):
         rating = aggregate.get("ratingValue") if isinstance(aggregate, dict) else None
         if rating in (None, ""):
             rating_patterns = (
-                r'"aggregateRating"\\s*:\\s*\\{[^{}]{0,1000}?"ratingValue"\\s*:\\s*"?([0-9]+(?:\\.[0-9]+)?)',
-                r'"ratingValue"\\s*:\\s*"?([0-9]+(?:\\.[0-9]+)?)',
-                r'itemprop=["\\']ratingValue["\\'][^>]*content=["\\']([0-9]+(?:\\.[0-9]+)?)'
+                r'"aggregateRating"\s*:\s*\{[^{}]{0,1000}?"ratingValue"\s*:\s*"?([0-9]+(?:\.[0-9]+)?)',
+                r'"ratingValue"\s*:\s*"?([0-9]+(?:\.[0-9]+)?)',
+                r"itemprop=['\"]ratingValue['\"][^>]*content=['\"]([0-9]+(?:\.[0-9]+)?)"
             )
             for pattern in rating_patterns:
                 match = re.search(pattern, html, flags=re.IGNORECASE | re.DOTALL)
