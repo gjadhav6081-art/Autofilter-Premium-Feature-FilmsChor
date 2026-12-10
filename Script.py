@@ -230,7 +230,7 @@ Mᴇꜱꜱᴀɢᴇ : <b>{}</b>"""
 ⏱️ ʀᴜɴᴛɪᴍᴇ  : <b>{runtime}</b>
 🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality}</b>
 🔉 ᴀᴜᴅɪᴏ     : <b>{language}</b>
-🌟 ʀᴀᴛɪɴɢ     : <b>{rating}</b>
+🌟 ʀᴀᴛɪɴɢ     : {rating}
 {episodes}</blockquote>─┉─•✦•─┉─
 
 <b>🔍 Sᴇᴀʀᴄʜ → {search_link} 🔍</b>
