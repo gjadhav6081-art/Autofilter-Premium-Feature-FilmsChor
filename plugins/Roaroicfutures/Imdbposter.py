@@ -404,8 +404,22 @@ async def _get_imdb_online_metadata(query, year=None, imdb_id=None):
                 f"{hours}h" if hours else f"{minutes}m" if minutes else None
             )
 
+        # IMDb may omit aggregateRating from its JSON-LD while still embedding
+        # the current score in another page payload. Check the complete HTML
+        # before treating the IMDb rating as unavailable.
         aggregate = data.get("aggregateRating") or {}
         rating = aggregate.get("ratingValue") if isinstance(aggregate, dict) else None
+        if rating in (None, ""):
+            rating_patterns = (
+                r'"aggregateRating"\\s*:\\s*\\{[^{}]{0,1000}?"ratingValue"\\s*:\\s*"?([0-9]+(?:\\.[0-9]+)?)',
+                r'"ratingValue"\\s*:\\s*"?([0-9]+(?:\\.[0-9]+)?)',
+                r'itemprop=["\\']ratingValue["\\'][^>]*content=["\\']([0-9]+(?:\\.[0-9]+)?)'
+            )
+            for pattern in rating_patterns:
+                match = re.search(pattern, html, flags=re.IGNORECASE | re.DOTALL)
+                if match:
+                    rating = match.group(1)
+                    break
         genres = data.get("genre") or []
         if isinstance(genres, str):
             genres = [genres]
