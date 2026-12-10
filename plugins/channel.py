@@ -577,10 +577,10 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
             "genres": genres,
             "rating": details.get("rating") or "N/A",
             "runtime": format_uploaded_duration(duration_seconds) or "N/A",
+            "imdb_id": imdb_details.get("imdb_id") or "",
             "imdb_url": imdb_details.get("url") or (
-                f"https://www.imdb.com/title/{imdb_details.get('imdb_id')}"
-                if imdb_details.get("imdb_id") else
-                details.get("tmdb_url") or ""
+                f"https://www.imdb.com/title/{imdb_details.get('imdb_id')}/"
+                if imdb_details.get("imdb_id") else ""
             ),
             "year": media_info["year"] or imdb_details.get("year") or tmdb_details.get("year"),
             "tag": media_info["tag"],
