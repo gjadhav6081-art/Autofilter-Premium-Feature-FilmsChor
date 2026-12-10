@@ -1112,9 +1112,12 @@ async def verify_movie_post_after_send(bot, base_name):
                 for field in ("genres", "rating", "runtime", "ott_platform",
                               "languages", "poster_url", "year", "title"):
                     value = imdb.get(field)
-                    if value in (None, "", [], "N/A"):
+                    # IMDb rating must never be filled from TMDB vote_average.
+                    if field != "rating" and value in (None, "", [], "N/A"):
                         value = tmdb.get(field)
                     if value in (None, "", [], "N/A"):
+                        if field == "rating" and movie_doc.get("rating") in (None, "", "N/A"):
+                            updates["rating"] = "N/A"
                         continue
                     if field == "genres" and movie_doc.get("genres") in (None, "", "N/A"):
                         updates["genres"] = (", ".join(str(v) for v in value)
