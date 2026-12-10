@@ -1495,21 +1495,18 @@ async def refresh_all_movie_metadata(bot, message):
     checked = updated = posted = failed = post_failed = posts_reconciled = 0
     stopped = False
     refresh_state = db.db["movie_refresh_state"]
-    saved_state = await refresh_state.find_one({"_id": "metadata_refresh"})
-    last_id = (
-        saved_state.get("last_id")
-        if saved_state and not saved_state.get("completed")
-        else None
+    # Every manual /refreshmovies run starts from the beginning so no older
+    # announcement is skipped because of a checkpoint left by a previous run.
+    last_id = None
+    resume_query = {}
+    await refresh_state.update_one(
+        {"_id": "metadata_refresh"},
+        {"$set": {"last_id": None, "completed": False}},
+        upsert=True
     )
-    resume_query = {"_id": {"$gt": last_id}} if last_id else {}
-    if last_id:
-        await status.edit_text(
-            f"<b>⏯️ Refresh saved position se resume ho raha hai...\\nLast completed: {last_id}</b>"
-        )
-    else:
-        await status.edit_text(
-            "<b>🔄 IMDb/TMDB se purani movies ki details aur posters refresh ho rahe hain...</b>"
-        )
+    await status.edit_text(
+        "<b>🔄 Full refresh: har purani movie post ka IMDb ID, rating link aur metadata check ho raha hai...</b>"
+    )
 
     async def save_refresh_checkpoint(movie_id):
         await refresh_state.update_one(
