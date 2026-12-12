@@ -256,7 +256,7 @@ async def scan_database_files_for_title(base_name):
                     "processed": info["processed"],
                     "quality": info["quality"],
                     "language": info["language"],
-                    "ott_platform": media_info.get("ott_platform", "N/A"),
+                    "ott_platform": extract_ott_platform(filename, caption),
                     "timestamp": datetime.now(),
                     "tag": info["tag"],
                     "season": info["season"],
