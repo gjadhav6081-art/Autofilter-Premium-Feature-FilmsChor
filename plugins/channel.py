@@ -84,6 +84,31 @@ STANDARD_GENRES = {
     'Musical', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'
 }
 
+GENRE_LOOKUP = {genre.casefold(): genre for genre in STANDARD_GENRES}
+GENRE_LOOKUP.update({
+    "science fiction": "Sci-Fi",
+    "film noir": "Film-Noir",
+})
+
+
+def normalize_genres(value):
+    """Normalize IMDb/TMDB genre names and keep at most three standard genres."""
+    if isinstance(value, str):
+        values = [part.strip() for part in value.split(",")]
+    elif isinstance(value, (list, tuple, set)):
+        values = [str(part).strip() for part in value]
+    else:
+        values = []
+
+    normalized = []
+    for genre in values:
+        label = GENRE_LOOKUP.get(genre.casefold())
+        if label and label not in normalized:
+            normalized.append(label)
+        if len(normalized) == 3:
+            break
+    return ", ".join(normalized) if normalized else "N/A"
+
 # Precompiled regex patterns
 CLEAN_PATTERN = re.compile(r'@[^ \n\r\t\.,:;!?()\[\]{}<>\\/"\'=_%]+|\bwww\.[^\s\]\)]+|\([\@^]+\)|\[[\@^]+\]')
 NORMALIZE_PATTERN = re.compile(r"[._]+|[()\[\]{}:;'–!,.?_]")
@@ -571,14 +596,7 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
         )
 
         # Match MovieLover6081: keep standard IMDb-style genre labels only.
-        raw_genres = details.get("genres", "N/A")
-        if isinstance(raw_genres, str):
-            genre_values = [g.strip() for g in raw_genres.split(",")]
-        elif isinstance(raw_genres, (list, tuple, set)):
-            genre_values = [str(g).strip() for g in raw_genres]
-        else:
-            genre_values = []
-        genres = ", ".join(g for g in genre_values if g in STANDARD_GENRES) or "N/A"
+        genres = normalize_genres(details.get("genres"))
 
         movie_doc = {
             "_id": base_name,
@@ -1246,8 +1264,9 @@ async def verify_movie_post_after_send(bot, base_name):
                             updates["rating"] = "N/A"
                         continue
                     if field == "genres" and movie_doc.get("genres") in (None, "", "N/A"):
-                        updates["genres"] = (", ".join(str(v) for v in value)
-                                             if isinstance(value, (list, tuple, set)) else value)
+                        normalized = normalize_genres(value)
+                        if normalized != "N/A":
+                            updates["genres"] = normalized
                     elif field == "rating" and movie_doc.get("rating") in (None, "", "N/A"):
                         updates["rating"] = value
                     elif field == "runtime" and movie_doc.get("runtime") in (None, "", "N/A"):
