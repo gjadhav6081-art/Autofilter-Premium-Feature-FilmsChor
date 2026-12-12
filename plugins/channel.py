@@ -10,7 +10,7 @@ from datetime import datetime
 from collections import defaultdict
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont, ImageOps
-from plugins.Roaroicfutures.Imdbposter import get_movie_detailsx, fetch_image, get_movie_details
+from plugins.Roaroicfutures.Imdbposter import get_movie_detailsx, fetch_image, get_movie_details, _get_imdb_online_metadata
 from database.users_chats_db import db
 from pyrogram import Client, filters, enums
 from info import CHANNELS, MOVIE_UPDATE_CHANNEL, LINK_PREVIEW, ABOVE_PREVIEW, BAD_WORDS, LANDSCAPE_POSTER, TMDB_POSTER, ADMINS, BOT_TOKEN
@@ -192,9 +192,11 @@ def format_runtime(value):
     return f"{hours}h {minutes}m" if hours and minutes else (f"{hours}h" if hours else f"{minutes}m")
 
 def extract_ott_platform(text: str) -> str:
-    # OTT availability must never be guessed from filenames/captions.
-    # The only trusted source is TMDB's India watch-provider endpoint.
-    return "N/A"
+    """Use the same OTT filename/caption tags as MovieLover6081."""
+    source = str(text or "").lower()
+    platforms = {platform for token, platform in OTT_PLATFORMS.items()
+                 if re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", source)}
+    return " | ".join(sorted(platforms)) if platforms else "N/A"
 
 
 def extract_languages(filename: str, caption: str = "") -> str:
@@ -295,7 +297,7 @@ def extract_media_info(filename: str, caption: str):
     tag = "#MOVIE"
     processed_raw = base_raw = filename
     quality = get_qualities(filename, caption_clean)
-    ott_platform = "N/A"  # Filled only from verified TMDB India streaming providers.
+    ott_platform = extract_ott_platform(f"{filename} {caption or ''}")
     language = extract_languages(filename, caption_clean)
 
     # Detect episode markers in the filename first. Searching caption + filename
@@ -568,13 +570,15 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
             else "no provider artwork"
         )
 
+        # Match MovieLover6081: keep standard IMDb-style genre labels only.
         raw_genres = details.get("genres", "N/A")
         if isinstance(raw_genres, str):
-            genres = ", ".join(g.strip() for g in raw_genres.split(",") if g.strip()) or "N/A"
+            genre_values = [g.strip() for g in raw_genres.split(",")]
         elif isinstance(raw_genres, (list, tuple, set)):
-            genres = ", ".join(str(g).strip() for g in raw_genres if str(g).strip()) or "N/A"
+            genre_values = [str(g).strip() for g in raw_genres]
         else:
-            genres = "N/A"
+            genre_values = []
+        genres = ", ".join(g for g in genre_values if g in STANDARD_GENRES) or "N/A"
 
         movie_doc = {
             "_id": base_name,
@@ -594,7 +598,7 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                 f"https://www.imdb.com/title/{imdb_details.get('imdb_id')}/"
                 if imdb_details.get("imdb_id") else ""
             ),
-            "year": media_info["year"] or imdb_details.get("year") or tmdb_details.get("year"),
+            "year": imdb_details.get("year") or tmdb_details.get("year") or media_info["year"],
             "tag": media_info["tag"],
             "ott_platform": tmdb_details.get("ott_platform") or "N/A",
             "online_languages": (
@@ -911,12 +915,26 @@ async def _make_channel_thumbnail(image_url, title=None):
 
 
 async def _refresh_imdb_rating(movie_doc, base_name):
-    """Refresh the channel rating from IMDb only; never substitute a TMDB score."""
+    """Refresh IMDb score; use IMDb's title page if IMDbPY omits its rating."""
     try:
         details = await get_movie_details(base_name) or {}
+        if not isinstance(details, dict):
+            details = {}
         imdb_rating = details.get("rating")
-        imdb_id = details.get("imdb_id") or movie_doc.get("imdb_id") or ""
-        imdb_url = details.get("url") or (
+        online_details = {}
+        if imdb_rating in (None, "", "N/A", "0", 0, "0.0"):
+            try:
+                online_details = await _get_imdb_online_metadata(
+                    base_name, year=movie_doc.get("year")
+                ) or {}
+            except Exception as online_error:
+                logger.warning("IMDb online rating fallback failed for %s: %s", base_name, online_error)
+        if not isinstance(online_details, dict):
+            online_details = {}
+
+        imdb_rating = imdb_rating or online_details.get("rating")
+        imdb_id = details.get("imdb_id") or online_details.get("imdb_id") or movie_doc.get("imdb_id") or ""
+        imdb_url = details.get("url") or online_details.get("url") or (
             f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
         )
         update_fields = {}
@@ -935,13 +953,9 @@ async def _refresh_imdb_rating(movie_doc, base_name):
             update_fields["imdb_url"] = imdb_url
             movie_doc["imdb_url"] = imdb_url
         if update_fields:
-            await db.movie_updates.update_one(
-                {"_id": base_name},
-                {"$set": update_fields}
-            )
+            await db.movie_updates.update_one({"_id": base_name}, {"$set": update_fields})
     except Exception as rating_error:
         logger.warning("Could not refresh IMDb rating for %s: %s", base_name, rating_error)
-
 
 async def send_movie_update(bot, base_name):
     max_retries = 3
