@@ -915,47 +915,71 @@ async def _make_channel_thumbnail(image_url, title=None):
 
 
 async def _refresh_imdb_rating(movie_doc, base_name):
-    """Refresh IMDb score; use IMDb's title page if IMDbPY omits its rating."""
+    """Fetch IMDb rating directly using a known title/IMDb ID, then safely fall back."""
     try:
-        details = await get_movie_details(base_name) or {}
-        if not isinstance(details, dict):
-            details = {}
-        imdb_rating = details.get("rating")
-        online_details = {}
-        if imdb_rating in (None, "", "N/A", "0", 0, "0.0"):
-            try:
-                online_details = await _get_imdb_online_metadata(
-                    base_name, year=movie_doc.get("year")
-                ) or {}
-            except Exception as online_error:
-                logger.warning("IMDb online rating fallback failed for %s: %s", base_name, online_error)
-        if not isinstance(online_details, dict):
-            online_details = {}
+        saved_id = str(movie_doc.get("imdb_id") or "").strip()
+        saved_url = str(movie_doc.get("imdb_url") or "").strip()
+        match = re.search(r"(tt\\d+)", saved_url, re.IGNORECASE)
+        imdb_id = saved_id if re.fullmatch(r"tt\\d+", saved_id, re.IGNORECASE) else (match.group(1) if match else None)
+        title = str(movie_doc.get("title") or base_name or "").strip()
+        year = movie_doc.get("year")
+        details = {}
 
-        imdb_rating = imdb_rating or online_details.get("rating")
-        imdb_id = details.get("imdb_id") or online_details.get("imdb_id") or movie_doc.get("imdb_id") or ""
-        imdb_url = details.get("url") or online_details.get("url") or (
-            f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
-        )
-        update_fields = {}
-        if imdb_rating not in (None, "", "N/A", "0", 0, "0.0"):
+        # Query IMDb's live title page first. Supplying the known ID avoids
+        # ambiguous title searches and does not depend on IMDbPY returning data.
+        try:
+            online = await _get_imdb_online_metadata(title, year=year, imdb_id=imdb_id)
+            if isinstance(online, dict):
+                details.update(online)
+        except Exception as error:
+            logger.warning("Direct IMDb lookup failed for %s: %s", base_name, error)
+
+        # Fall back to the repository's full IMDb parser when direct metadata
+        # is unavailable or does not include a usable score.
+        if details.get("rating") in (None, "", "N/A", "n/a", "0", 0, "0.0") or not details.get("imdb_id"):
             try:
-                numeric_rating = float(imdb_rating)
-                if 0 < numeric_rating <= 10:
-                    update_fields["rating"] = numeric_rating
-                    movie_doc["rating"] = numeric_rating
+                fallback = await get_movie_details(base_name) or {}
+                if isinstance(fallback, dict):
+                    details.update({
+                        key: value for key, value in fallback.items()
+                        if value not in (None, "", "N/A", "n/a")
+                    })
+            except Exception as error:
+                logger.warning("IMDb fallback lookup failed for %s: %s", base_name, error)
+
+        rating = details.get("rating")
+        resolved_id = str(details.get("imdb_id") or imdb_id or "").strip()
+        resolved_url = str(details.get("url") or "").strip()
+        if not re.fullmatch(r"tt\\d+", resolved_id, re.IGNORECASE):
+            id_match = re.search(r"(tt\\d+)", resolved_url, re.IGNORECASE)
+            resolved_id = id_match.group(1) if id_match else ""
+
+        updates = {}
+        if rating not in (None, "", "N/A", "n/a", "0", 0, "0.0"):
+            try:
+                score = float(rating)
+                if 0 < score <= 10:
+                    updates["rating"] = score
+                    movie_doc["rating"] = score
             except (TypeError, ValueError):
-                pass
-        if imdb_id:
-            update_fields["imdb_id"] = imdb_id
-            movie_doc["imdb_id"] = imdb_id
-        if imdb_url:
-            update_fields["imdb_url"] = imdb_url
-            movie_doc["imdb_url"] = imdb_url
-        if update_fields:
-            await db.movie_updates.update_one({"_id": base_name}, {"$set": update_fields})
+                logger.warning("IMDb returned an invalid rating for %s: %r", base_name, rating)
+
+        if resolved_id:
+            updates["imdb_id"] = resolved_id
+            updates["imdb_url"] = f"https://www.imdb.com/title/{resolved_id}/"
+            movie_doc["imdb_id"] = resolved_id
+            movie_doc["imdb_url"] = updates["imdb_url"]
+        elif resolved_url.startswith("https://www.imdb.com/title/"):
+            updates["imdb_url"] = resolved_url
+            movie_doc["imdb_url"] = resolved_url
+
+        if updates:
+            await db.movie_updates.update_one({"_id": base_name}, {"$set": updates})
+        if "rating" not in updates:
+            logger.warning("IMDb score unavailable for %s; kept existing rating %r", base_name, movie_doc.get("rating"))
     except Exception as rating_error:
         logger.warning("Could not refresh IMDb rating for %s: %s", base_name, rating_error)
+
 
 async def send_movie_update(bot, base_name):
     max_retries = 3
