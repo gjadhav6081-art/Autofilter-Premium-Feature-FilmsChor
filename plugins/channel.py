@@ -1534,8 +1534,7 @@ def generate_movie_message(movie_doc, base_name):
         if online_languages:
             language_str = online_languages
 
-    # Show the release year in the announcement title whenever it is
-    # available from the uploaded filename/database or saved metadata.
+    # Match MovieLover6081's title layout: show the year after the title.
     display_title = str(movie_doc.get("title") or base_name).strip()
     display_title = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", display_title).strip()
     release_year = str(
@@ -1543,19 +1542,17 @@ def generate_movie_message(movie_doc, base_name):
         or (YEAR_PATTERN.search(str(base_name or "")).group(0)
             if YEAR_PATTERN.search(str(base_name or "")) else "")
     ).strip()
-    if release_year and release_year not in display_title:
-        display_title = f"{display_title} ({release_year})"
 
     return script.MOVIE_UPDATE_NOTIFY_TXT.format(
         poster_url=movie_doc.get("poster_url", ""),
-        imdb_url=movie_doc.get("imdb_url", ""),
+        imdb_url=imdb_url,
         filename=display_title,
+        year=release_year,
         tag=primary_tag,
         genres=genres,
         runtime=runtime,
         ott=ott_str,
         quality=quality_str,
-        quality_line=quality_line,
         language=language_str,
         episodes=epi_block,
         rating=rating_link,
