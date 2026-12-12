@@ -919,8 +919,8 @@ async def _refresh_imdb_rating(movie_doc, base_name):
     try:
         saved_id = str(movie_doc.get("imdb_id") or "").strip()
         saved_url = str(movie_doc.get("imdb_url") or "").strip()
-        match = re.search(r"(tt\\d+)", saved_url, re.IGNORECASE)
-        imdb_id = saved_id if re.fullmatch(r"tt\\d+", saved_id, re.IGNORECASE) else (match.group(1) if match else None)
+        match = re.search(r"(tt\d+)", saved_url, re.IGNORECASE)
+        imdb_id = saved_id if re.fullmatch(r"tt\d+", saved_id, re.IGNORECASE) else (match.group(1) if match else None)
         title = str(movie_doc.get("title") or base_name or "").strip()
         year = movie_doc.get("year")
         details = {}
@@ -950,8 +950,8 @@ async def _refresh_imdb_rating(movie_doc, base_name):
         rating = details.get("rating")
         resolved_id = str(details.get("imdb_id") or imdb_id or "").strip()
         resolved_url = str(details.get("url") or "").strip()
-        if not re.fullmatch(r"tt\\d+", resolved_id, re.IGNORECASE):
-            id_match = re.search(r"(tt\\d+)", resolved_url, re.IGNORECASE)
+        if not re.fullmatch(r"tt\d+", resolved_id, re.IGNORECASE):
+            id_match = re.search(r"(tt\d+)", resolved_url, re.IGNORECASE)
             resolved_id = id_match.group(1) if id_match else ""
 
         updates = {}
