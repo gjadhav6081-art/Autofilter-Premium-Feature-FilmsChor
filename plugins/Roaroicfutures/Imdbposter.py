@@ -120,43 +120,28 @@ def _get_movie_details_sync(query, id=False, file=None):
                 logger.warning("IMDb found no results for title: %s", title)
                 return None
 
-            def norm_title(value):
-                return re.sub(r"[^a-z0-9]+", "", str(value or "").lower())
-
+            # Match MovieLover6081's working selection behavior:
+            # prefer an exact year when available, but don't reject all IMDb
+            # results merely because the title/year metadata is incomplete.
+            kind_filter = ("movie", "tv series", "tv mini series", "tv movie", "tv short")
             candidates = [
                 item for item in results
-                if item.get("kind") in ("movie", "tv series", "tv mini series", "tv movie", "tv short")
-            ]
-            if not candidates:
-                candidates = results
+                if item.get("kind") in kind_filter
+            ] or results
 
-            target = norm_title(title)
-            exact = [item for item in candidates if norm_title(item.get("title")) == target]
             if year:
-                exact_year = [item for item in exact if str(item.get("year", "")) == year]
-                if exact_year:
-                    exact = exact_year
-                elif exact:
-                    logger.warning("IMDb title matched but requested year %s did not; refusing ambiguous match for %s", year, title)
-                    return None
+                year_matches = [
+                    item for item in candidates
+                    if str(item.get("year", "")) == str(year)
+                ]
+                if year_matches:
+                    candidates = year_matches
 
-            if exact:
-                chosen = exact[0]
-            else:
-                scored = sorted(
-                    ((difflib.SequenceMatcher(None, target, norm_title(item.get("title"))).ratio(), item)
-                     for item in candidates),
-                    key=lambda pair: pair[0],
-                    reverse=True
-                )
-                if not scored or scored[0][0] < 0.88:
-                    logger.warning("IMDb has no confident title match for %r", title)
-                    return None
-                best_score, chosen = scored[0]
-                if year and str(chosen.get("year", "")) != year:
-                    logger.warning("IMDb close title match has wrong year for %r; refusing poster/details", title)
-                    return None
-                logger.info("IMDb accepted close title match %r (score %.2f) for %r", chosen.get("title"), best_score, title)
+            chosen = candidates[0]
+            logger.info(
+                "IMDb selected %r (%s) for query %r",
+                chosen.get("title"), chosen.get("year"), title
+            )
 
             movie_id = chosen.movieID
         else:
