@@ -220,6 +220,8 @@ BAD_WORDS = {
     "ADDYRI",
     "PrimeXOfficia",
     "PrimeX",
+    "com",
+    "hdmoive4",
     
 } # Set of bad words to filter out
    
