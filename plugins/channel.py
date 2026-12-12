@@ -256,7 +256,7 @@ async def scan_database_files_for_title(base_name):
                     "processed": info["processed"],
                     "quality": info["quality"],
                     "language": info["language"],
-                    "ott_platform": "N/A",
+                    "ott_platform": media_info.get("ott_platform", "N/A"),
                     "timestamp": datetime.now(),
                     "tag": info["tag"],
                     "season": info["season"],
@@ -1173,8 +1173,8 @@ async def verify_movie_post_after_send(bot, base_name):
                 caption = str(item.get("caption") or "")
                 quality = get_qualities(filename, caption)
                 language = extract_languages(filename, caption)
-                # Never infer OTT availability from an upload filename/caption.
-                ott = "N/A"
+                # Match MovieLover6081: retain OTT tags detected from file names/captions.
+                ott = extract_ott_platform(f"{filename} {caption}")
 
                 if item.get("quality") != quality:
                     # Remove legacy codec/bit-depth labels from already-saved records too.
@@ -1183,8 +1183,8 @@ async def verify_movie_post_after_send(bot, base_name):
                 if language != "N/A" and item.get("language") != language:
                     item["language"] = language
                     changed = True
-                if item.get("ott_platform") != "N/A":
-                    item["ott_platform"] = "N/A"
+                if item.get("ott_platform") != ott:
+                    item["ott_platform"] = ott
                     changed = True
 
             # Prefer the actual uploaded media duration when available.
@@ -1204,8 +1204,11 @@ async def verify_movie_post_after_send(bot, base_name):
                     tmdb = {}
 
                 updates = {}
-                # Always replace legacy/guessed OTT with the current India provider result.
-                verified_ott = tmdb.get("ott_platform") or "N/A"
+                # Keep the same file-derived OTT labels as MovieLover6081.
+                verified_ott = extract_ott_platform(" ".join(
+                    f"{item.get('filename', '')} {item.get('caption', '')}"
+                    for item in movie_doc.get("files", [])
+                ))
                 if movie_doc.get("ott_platform") != verified_ott:
                     updates["ott_platform"] = verified_ott
                 for field in ("genres", "rating", "runtime", "ott_platform",
@@ -1228,8 +1231,7 @@ async def verify_movie_post_after_send(bot, base_name):
                         if formatted:
                             updates["runtime"] = formatted
                     elif field == "ott_platform":
-                        # Only TMDB's India watch-provider result is authoritative.
-                        updates["ott_platform"] = tmdb.get("ott_platform") or "N/A"
+                        updates["ott_platform"] = verified_ott
                     elif field == "languages" and movie_doc.get("online_languages") in (None, "", "N/A"):
                         updates["online_languages"] = (value if isinstance(value, str)
                                                        else ", ".join(str(v) for v in value))
@@ -1542,7 +1544,9 @@ def generate_movie_message(movie_doc, base_name):
     quality_line = f"🎬 ǫᴜᴀʟɪᴛʏ  : <b>{quality_str or 'N/A'}</b>"
     language_str = ", ".join(sorted(all_languages)) if all_languages else "N/A"
     # Do not use file-level tags: they are not proof of streaming availability.
-    ott_str = str(movie_doc.get("ott_platform") or "N/A").strip() or "N/A"
+    ott_str = ", ".join(sorted(all_ott_platforms)) if all_ott_platforms else (
+        str(movie_doc.get("ott_platform") or "N/A").strip() or "N/A"
+    )
     if not all_languages:
         online_languages = movie_doc.get("online_languages")
         if online_languages:
