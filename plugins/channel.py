@@ -622,6 +622,7 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                     {"$push": {"files": file_data}}
                 )
                 movie_doc["files"].append(file_data)
+                await _update_runtime_from_largest_file(movie_doc, base_name)
                 schedule_update(bot, base_name)
     else:
         if any(f["filename"] == filename for f in movie_doc["files"]):
@@ -807,9 +808,13 @@ async def _update_runtime_from_largest_file(movie_doc, base_name):
     files = movie_doc.get("files") or []
     if not files:
         return
+    has_file_sizes = any(int(item.get("file_size") or 0) > 0 for item in files)
     largest_file = max(
         files,
-        key=lambda item: int(item.get("file_size") or 0)
+        key=lambda item: (
+            int(item.get("file_size") or 0) if has_file_sizes else 0,
+            int(item.get("duration_seconds") or 0)
+        )
     )
     duration_seconds = int(largest_file.get("duration_seconds") or 0)
     if duration_seconds <= 0:
