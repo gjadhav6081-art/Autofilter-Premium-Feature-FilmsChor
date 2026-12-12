@@ -12,11 +12,11 @@ from io import BytesIO
 from urllib.parse import quote
 from PIL import Image, ImageOps, ImageFilter
 from info import ROAROIC_IMAGE_FETCH, TMDB_API_KEY
-from imdb import Cinemagoer
+from imdbkit import IMDBKit
 
 
 logger = logging.getLogger(__name__)
-ia = Cinemagoer()
+ia = IMDBKit()
 LONG_IMDB_DESCRIPTION = False
 
 def list_to_str(lst):
@@ -102,93 +102,121 @@ async def fetch_image(url, size=(860, 1200)):
 
 
 def _get_movie_details_sync(query, id=False, file=None):
-    """Run Cinemagoer synchronously in a worker thread."""
+    """Fetch IMDb metadata through the same IMDBKit client used by MovieLover6081."""
     try:
         if not id:
             raw_query = str(query or "").strip()
-            year_match = re.search(r'\b([12]\d{3})\)?$', raw_query)
+            year_match = re.search(r"\b([12]\d{3})\)?$", raw_query)
             year = year_match.group(1) if year_match else None
-            title = re.sub(r'\s*\(?[12]\d{3}\)?$', '', raw_query).strip()
+            title = re.sub(r"\s*\(?[12]\d{3}\)?$", "", raw_query).strip()
             if not year and file:
-                file_year = re.search(r'\b([12]\d{3})\b', str(file))
+                file_year = re.search(r"\b([12]\d{3})\b", str(file))
                 year = file_year.group(1) if file_year else None
-            if not title:
-                title = raw_query
+            title = title or raw_query
 
-            results = ia.search_movie(title, results=30)
+            search_result = ia.search_movie(title.lower())
+            results = getattr(search_result, "titles", None) or []
             if not results:
-                logger.warning("IMDb found no results for title: %s", title)
+                logger.warning("IMDbKit found no results for title: %s", title)
                 return None
 
-            # Match MovieLover6081's working selection behavior:
-            # prefer an exact year when available, but don't reject all IMDb
-            # results merely because the title/year metadata is incomplete.
-            kind_filter = ("movie", "tv series", "tv mini series", "tv movie", "tv short")
-            candidates = [
-                item for item in results
-                if item.get("kind") in kind_filter
-            ] or results
-
+            candidates = list(results[:30])
             if year:
                 year_matches = [
                     item for item in candidates
-                    if str(item.get("year", "")) == str(year)
+                    if str(getattr(item, "year", "") or "") == str(year)
                 ]
                 if year_matches:
                     candidates = year_matches
 
-            chosen = candidates[0]
-            logger.info(
-                "IMDb selected %r (%s) for query %r",
-                chosen.get("title"), chosen.get("year"), title
-            )
+            allowed_kinds = {"movie", "tv series", "tvSeries", "tvMiniSeries", "tvMovie"}
+            kind_matches = [
+                item for item in candidates
+                if getattr(item, "kind", None) in allowed_kinds
+            ]
+            if kind_matches:
+                candidates = kind_matches
 
-            movie_id = chosen.movieID
+            chosen = candidates[0]
+            movie_id = str(getattr(chosen, "imdb_id", "") or "")
+            logger.info(
+                "IMDbKit selected %r (%s, %s) for query %r",
+                getattr(chosen, "title", None),
+                getattr(chosen, "year", None),
+                movie_id,
+                title
+            )
         else:
-            movie_id = str(query).removeprefix("tt")
+            movie_id = str(query or "").strip()
 
         movie = ia.get_movie(movie_id)
-        ia.update(movie, info=["main", "vote details"])
-        plot = movie.get("plot") or movie.get("plot outline")
-        if isinstance(plot, list):
-            plot = plot[0] if plot else None
-        if plot and len(plot) > 800:
-            plot = plot[:800] + "..."
+        if not movie:
+            logger.warning("IMDbKit returned no title details for %r", query)
+            return None
 
-        imdb_id = str(movie.get("imdbID") or movie_id)
+        def value(name, default=None):
+            if isinstance(movie, dict):
+                return movie.get(name, default)
+            return getattr(movie, name, default)
+
+        def names(items):
+            if not items:
+                return ""
+            output = []
+            for item in items if isinstance(items, (list, tuple, set)) else [items]:
+                name = getattr(item, "name", None)
+                text = str(name if name is not None else item).strip()
+                if text and text not in output:
+                    output.append(text)
+            return ", ".join(output)
+
+        plot = value("plot") or value("plot_outline") or ""
+        if isinstance(plot, (list, tuple)):
+            plot = plot[0] if plot else ""
+        if plot and len(str(plot)) > 800:
+            plot = str(plot)[:800] + "..."
+
+        raw_id = str(value("imdb_id") or movie_id).strip()
+        imdb_id = raw_id if raw_id.lower().startswith("tt") else f"tt{raw_id}"
+        cover_url = value("cover_url") or value("full-size cover url")
+        runtime = value("duration") or value("runtimes")
+        release_date = value("release_date") or value("year") or "N/A"
+        genres = value("genres") or []
+        if isinstance(genres, str):
+            genres = [part.strip() for part in genres.split(",") if part.strip()]
+
         return {
-            "title": movie.get("title"),
-            "votes": movie.get("votes"),
-            "aka": list_to_str(movie.get("akas")),
-            "seasons": movie.get("number of seasons"),
-            "box_office": movie.get("box office"),
-            "localized_title": movie.get("localized title"),
-            "kind": movie.get("kind"),
-            "imdb_id": f"tt{imdb_id}",
-            "cast": list_to_str(movie.get("cast")),
-            "runtime": list_to_str(movie.get("runtimes")),
-            "countries": list_to_str(movie.get("countries")),
-            "certificates": list_to_str(movie.get("certificates")),
-            "languages": list_to_str(movie.get("languages")),
-            "director": list_to_str(movie.get("director")),
-            "writer": list_to_str(movie.get("writer")),
-            "producer": list_to_str(movie.get("producer")),
-            "composer": list_to_str(movie.get("composer")),
-            "cinematographer": list_to_str(movie.get("cinematographer")),
-            "music_team": list_to_str(movie.get("music department")),
-            "distributors": list_to_str(movie.get("distributors")),
-            "release_date": movie.get("original air date") or movie.get("year") or "N/A",
-            "year": movie.get("year"),
-            "genres": list_to_str((movie.get("genres") or [])[:3]),
-            "poster_url": movie.get("full-size cover url") or movie.get("cover url"),
+            "title": value("title"),
+            "votes": value("votes"),
+            "aka": names(value("title_akas") or value("akas")),
+            "seasons": value("number_of_seasons") or value("number of seasons"),
+            "box_office": value("worldwide_gross") or value("box office"),
+            "localized_title": value("title_localized") or value("localized title"),
+            "kind": value("kind"),
+            "imdb_id": imdb_id,
+            "cast": names(value("stars") or value("cast")),
+            "runtime": names(runtime),
+            "countries": names(value("countries")),
+            "certificates": names(value("certificates")),
+            "languages": names(value("languages")),
+            "director": names(value("directors") or value("director")),
+            "writer": names(value("writers") or value("writer")),
+            "producer": names(value("producers") or value("producer")),
+            "composer": names(value("composers") or value("composer")),
+            "cinematographer": names(value("cinematographers") or value("cinematographer")),
+            "music_team": names(value("music_team") or value("music department")),
+            "distributors": names(value("distributors")),
+            "release_date": release_date,
+            "year": value("year"),
+            "genres": names(genres[:3] if isinstance(genres, (list, tuple)) else genres),
+            "poster_url": cover_url,
             "plot": plot,
-            "rating": str(movie.get("rating") or "N/A"),
-            "url": f"https://www.imdb.com/title/tt{imdb_id}"
+            "rating": str(value("rating") or "N/A"),
+            "url": value("url") or f"https://www.imdb.com/title/{imdb_id}/"
         }
     except Exception as e:
-        logger.exception("IMDb lookup failed for %r: %s", query, e)
+        logger.exception("IMDbKit lookup failed for %r: %s", query, e)
         return None
-
 
 async def _get_imdb_suggestion_poster(query, year=None):
     """Return artwork only for a confident IMDb title/year match."""
