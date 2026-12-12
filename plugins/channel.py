@@ -804,6 +804,39 @@ async def reapply_red_get_files_button_later(message_id, base_name):
     await asyncio.sleep(2)
     await set_red_get_files_button(message_id, base_name)
 
+async def _refresh_imdb_rating(movie_doc, base_name):
+    """Refresh the channel rating from IMDb only; never substitute a TMDB score."""
+    try:
+        details = await get_movie_details(base_name) or {}
+        imdb_rating = details.get("rating")
+        imdb_id = details.get("imdb_id") or movie_doc.get("imdb_id") or ""
+        imdb_url = details.get("url") or (
+            f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
+        )
+        update_fields = {}
+        if imdb_rating not in (None, "", "N/A", "0", 0, "0.0"):
+            try:
+                numeric_rating = float(imdb_rating)
+                if 0 < numeric_rating <= 10:
+                    update_fields["rating"] = numeric_rating
+                    movie_doc["rating"] = numeric_rating
+            except (TypeError, ValueError):
+                pass
+        if imdb_id:
+            update_fields["imdb_id"] = imdb_id
+            movie_doc["imdb_id"] = imdb_id
+        if imdb_url:
+            update_fields["imdb_url"] = imdb_url
+            movie_doc["imdb_url"] = imdb_url
+        if update_fields:
+            await db.movie_updates.update_one(
+                {"_id": base_name},
+                {"$set": update_fields}
+            )
+    except Exception as rating_error:
+        logger.warning("Could not refresh IMDb rating for %s: %s", base_name, rating_error)
+
+
 async def send_movie_update(bot, base_name):
     max_retries = 3
     base_delay = 5
@@ -813,6 +846,7 @@ async def send_movie_update(bot, base_name):
             if not movie_doc:
                 return None
 
+            await _refresh_imdb_rating(movie_doc, base_name)
             text = generate_movie_message(movie_doc, base_name)
             buttons = InlineKeyboardMarkup([[
                 InlineKeyboardButton(
@@ -910,6 +944,7 @@ async def _update_movie_message_locked(bot, base_name):
                 len(missing_files), base_name
             )
 
+        await _refresh_imdb_rating(movie_doc, base_name)
         text = generate_movie_message(movie_doc, base_name)
         buttons = InlineKeyboardMarkup([[
             InlineKeyboardButton(
@@ -1427,7 +1462,7 @@ def generate_movie_message(movie_doc, base_name):
     # Always use the canonical official IMDb title URL, never a TMDB or search URL.
     imdb_url = f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else ""
     rating_link = (
-        f'<a href="{imdb_url}">{rating}</a>'
+        f'<a href="{imdb_url}"><b>{rating}</b></a>'
         if imdb_url and rating != "N/A" else f"<b>{rating}</b>"
     )
     # Show resolution qualities first, highest to lowest, then source/codec labels.
