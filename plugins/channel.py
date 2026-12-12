@@ -259,7 +259,8 @@ async def scan_database_files_for_title(base_name):
                     "tag": info["tag"],
                     "season": info["season"],
                     "episode": info["episode"],
-                    "duration_seconds": int(getattr(record, "duration", 0) or 0) or None
+                    "duration_seconds": int(getattr(record, "duration", 0) or 0) or None,
+                    "file_size": int(getattr(record, "file_size", 0) or 0)
                 })
         except Exception:
             logger.exception("Telegram DB scan failed for '%s'", base_name)
@@ -384,6 +385,7 @@ async def media_handler(bot, message):
     media.caption = message.caption or ""
     # Telegram supplies the actual duration (seconds) for uploaded video/audio media.
     media.duration = getattr(media, "duration", None)
+    media.file_size = getattr(media, "file_size", 0) or 0
     success, info = await save_file(media)
     # A duplicate DB record can still be missing from the public movie post.
     # Continue for duplicate result code 0 so the announcement gets reconciled.
@@ -392,11 +394,14 @@ async def media_handler(bot, message):
 
     try:
         if await db.movie_update_status(bot.me.id):
-            await process_and_send_update(bot, media.file_name, media.caption, media.duration)
+            await process_and_send_update(
+                bot, media.file_name, media.caption,
+                media.duration, media.file_size
+            )
     except Exception:
         logger.exception("Error processing media")
 
-async def process_and_send_update(bot, filename, caption, duration_seconds=None):
+async def process_and_send_update(bot, filename, caption, duration_seconds=None, file_size=0):
     try:
         media_info = extract_media_info(filename, caption)
         base_name = media_info["base_name"]
@@ -407,7 +412,10 @@ async def process_and_send_update(bot, filename, caption, duration_seconds=None)
         lock_title = re.sub(r"\s*[\(\[]?(?:19|20)\d{2}[\)\]]?\s*$", "", base_name).strip().casefold()
         lock = locks[lock_title or base_name.casefold()]
         async with lock:
-            await _process_with_lock(bot, filename, caption, media_info, base_name, processed, duration_seconds)
+            await _process_with_lock(
+                bot, filename, caption, media_info, base_name, processed,
+                duration_seconds, file_size
+            )
     except PyMongoError as e:
         logger.error("Database error: %s", e)
     except Exception as e:
@@ -415,7 +423,7 @@ async def process_and_send_update(bot, filename, caption, duration_seconds=None)
 
 error_tmdb = False
 
-async def _process_with_lock(bot, filename, caption, media_info, base_name, processed, duration_seconds=None):
+async def _process_with_lock(bot, filename, caption, media_info, base_name, processed, duration_seconds=None, file_size=0):
     if not hasattr(db, 'movie_updates'):
         db.movie_updates = db.db.movie_updates
 
@@ -469,7 +477,8 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
                         "tag": media_info["tag"],
                         "season": media_info["season"],
                         "episode": media_info["episode"],
-                        "duration_seconds": int(duration_seconds) if duration_seconds else None
+                        "duration_seconds": int(duration_seconds) if duration_seconds else None,
+                        "file_size": int(file_size or 0)
                     })
                     seen_filenames.add(current_key)
 
@@ -515,7 +524,8 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
         "tag": media_info["tag"],
         "season": media_info["season"],
         "episode": media_info["episode"],
-        "duration_seconds": int(duration_seconds) if duration_seconds else None
+        "duration_seconds": int(duration_seconds) if duration_seconds else None,
+        "file_size": int(file_size or 0)
     }
 
     if not movie_doc:
@@ -572,6 +582,8 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
             "title": details.get("title") or imdb_details.get("title") or base_name,
             "files": [file_data],
             "poster_url": poster_url,
+            "backdrop_url": tmdb_backdrop or None,
+            "is_backdrop": bool(tmdb_backdrop),
             "backup_poster_url": backup_poster_url,
             "is_landscape": True,
             "genres": genres,
@@ -621,21 +633,7 @@ async def _process_with_lock(bot, filename, caption, media_info, base_name, proc
             {"$push": {"files": file_data}}
         )
         movie_doc["files"].append(file_data)
-
-        # Use the longest actual duration among every uploaded quality.
-        known_durations = [
-            int(item.get("duration_seconds") or 0)
-            for item in movie_doc.get("files", [])
-            if int(item.get("duration_seconds") or 0) > 0
-        ]
-        longest_duration = max(known_durations, default=0)
-        longest_runtime = format_uploaded_duration(longest_duration)
-        if longest_runtime and movie_doc.get("runtime") != longest_runtime:
-            await db.movie_updates.update_one(
-                {"_id": base_name},
-                {"$set": {"runtime": longest_runtime}}
-            )
-            movie_doc["runtime"] = longest_runtime
+        await _update_runtime_from_largest_file(movie_doc, base_name)
 
         # Repair older movie records that were created without IMDb artwork/details.
         if (
@@ -804,6 +802,110 @@ async def reapply_red_get_files_button_later(message_id, base_name):
     await asyncio.sleep(2)
     await set_red_get_files_button(message_id, base_name)
 
+async def _update_runtime_from_largest_file(movie_doc, base_name):
+    """Use the runtime belonging to the largest uploaded quality, as in the reference bot."""
+    files = movie_doc.get("files") or []
+    if not files:
+        return
+    largest_file = max(
+        files,
+        key=lambda item: int(item.get("file_size") or 0)
+    )
+    duration_seconds = int(largest_file.get("duration_seconds") or 0)
+    if duration_seconds <= 0:
+        return
+    runtime = format_uploaded_duration(duration_seconds)
+    if not runtime or runtime == "N/A":
+        return
+    if movie_doc.get("runtime") == runtime:
+        return
+    movie_doc["runtime"] = runtime
+    try:
+        await db.movie_updates.update_one(
+            {"_id": base_name},
+            {"$set": {"runtime": runtime}}
+        )
+        logger.info(
+            "Runtime for %s selected from largest file (%s bytes): %s",
+            base_name, largest_file.get("file_size", 0), runtime
+        )
+    except Exception as runtime_error:
+        logger.warning("Could not save largest-file runtime for %s: %s", base_name, runtime_error)
+
+
+async def _ensure_movie_runtime(movie_doc, base_name):
+    """Fill missing runtime from metadata, then prefer the largest uploaded file."""
+    runtime = movie_doc.get("runtime")
+    if not runtime or str(runtime).strip().upper() in ("N/A", "NONE"):
+        try:
+            details = await get_movie_detailsx(base_name) or {}
+            runtime = details.get("runtime")
+            if not runtime:
+                imdb_details = await get_movie_details(base_name) or {}
+                runtime = imdb_details.get("runtime")
+        except Exception as runtime_error:
+            logger.warning("Could not fetch runtime for %s: %s", base_name, runtime_error)
+        formatted_runtime = format_runtime(runtime)
+        if formatted_runtime and formatted_runtime != "N/A":
+            movie_doc["runtime"] = formatted_runtime
+            try:
+                await db.movie_updates.update_one(
+                    {"_id": base_name},
+                    {"$set": {"runtime": formatted_runtime}}
+                )
+            except Exception as save_error:
+                logger.warning("Could not save runtime for %s: %s", base_name, save_error)
+    await _update_runtime_from_largest_file(movie_doc, base_name)
+    return movie_doc.get("runtime") or "N/A"
+
+
+async def _get_movie_artwork(movie_doc, base_name):
+    """Prefer the saved TMDB landscape backdrop; look it up before using poster fallbacks."""
+    backdrop_url = movie_doc.get("backdrop_url")
+    if backdrop_url:
+        return backdrop_url
+    try:
+        details = await get_movie_detailsx(base_name) or {}
+        backdrop_url = details.get("backdrop_url")
+        if backdrop_url:
+            await db.movie_updates.update_one(
+                {"_id": base_name},
+                {"$set": {"backdrop_url": backdrop_url, "is_backdrop": True}}
+            )
+            movie_doc["backdrop_url"] = backdrop_url
+            movie_doc["is_backdrop"] = True
+            return backdrop_url
+    except Exception as artwork_error:
+        logger.warning("Landscape artwork lookup failed for %s: %s", base_name, artwork_error)
+    return movie_doc.get("poster_url") or movie_doc.get("backup_poster_url")
+
+
+async def _make_channel_thumbnail(image_url, title=None):
+    """Prepare a 16:9 thumbnail without cropping, blur, or side-panel effects."""
+    if image_url:
+        try:
+            timeout = aiohttp.ClientTimeout(total=25, connect=10)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(image_url) as response:
+                    response.raise_for_status()
+                    raw = await response.read()
+            with Image.open(BytesIO(raw)) as original:
+                artwork = original.convert("RGB")
+                artwork.thumbnail((1280, 720), Image.Resampling.LANCZOS)
+                canvas = Image.new("RGB", (1280, 720), (0, 0, 0))
+                x = (1280 - artwork.width) // 2
+                y = (720 - artwork.height) // 2
+                canvas.paste(artwork, (x, y))
+                output = BytesIO()
+                canvas.save(output, format="JPEG", quality=95, optimize=True)
+                output.seek(0)
+                output.name = "filmschor_landscape.jpg"
+                return output
+        except Exception as artwork_error:
+            logger.warning("Could not prepare artwork for %s: %s", title, artwork_error)
+    return None
+
+
 async def _refresh_imdb_rating(movie_doc, base_name):
     """Refresh the channel rating from IMDb only; never substitute a TMDB score."""
     try:
@@ -846,6 +948,7 @@ async def send_movie_update(bot, base_name):
             if not movie_doc:
                 return None
 
+            await _ensure_movie_runtime(movie_doc, base_name)
             await _refresh_imdb_rating(movie_doc, base_name)
             text = generate_movie_message(movie_doc, base_name)
             buttons = InlineKeyboardMarkup([[
@@ -855,40 +958,10 @@ async def send_movie_update(bot, base_name):
                 )
             ]])
 
-            resized_poster = None
-            # Try the IMDb image first, then TMDB artwork if the IMDb URL fails.
-            poster_urls = [
-                movie_doc.get("poster_url"),
-                movie_doc.get("backup_poster_url")
-            ]
-            for poster_url in poster_urls:
-                if not poster_url:
-                    continue
-                logger.info("Trying announcement artwork for '%s': %s", base_name, poster_url[:180])
-                resized_poster = await fetch_image(
-                    poster_url,
-                    size=(1280, 720)
-                )
-                if resized_poster:
-                    logger.info("Announcement artwork downloaded successfully for '%s'", base_name)
-                    break
-                logger.warning("Announcement artwork URL failed for '%s': %s", base_name, poster_url[:180])
-
-            # fetch_image already returns 16:9; normalize once more for safety.
-            if resized_poster:
-                source_image = Image.open(resized_poster).convert("RGB")
-                landscape_image = ImageOps.fit(
-                    source_image, (1280, 720),
-                    method=Image.Resampling.LANCZOS,
-                    centering=(0.5, 0.5)
-                )
-                output = BytesIO()
-                landscape_image.save(output, format="JPEG", quality=92)
-                output.seek(0)
-                output.name = "movie_landscape.jpg"
-                resized_poster = output
-            else:
-                logger.warning("IMDb/TMDB poster unavailable for '%s'; using branded fallback.", base_name)
+            artwork_url = await _get_movie_artwork(movie_doc, base_name)
+            resized_poster = await _make_channel_thumbnail(artwork_url, base_name)
+            if not resized_poster:
+                logger.warning("IMDb/TMDB artwork unavailable for '%s'; using branded fallback.", base_name)
                 resized_poster = generate_fallback_poster(movie_doc, base_name)
 
             msg = await bot.send_photo(
@@ -944,6 +1017,7 @@ async def _update_movie_message_locked(bot, base_name):
                 len(missing_files), base_name
             )
 
+        await _ensure_movie_runtime(movie_doc, base_name)
         await _refresh_imdb_rating(movie_doc, base_name)
         text = generate_movie_message(movie_doc, base_name)
         buttons = InlineKeyboardMarkup([[
@@ -964,22 +1038,9 @@ async def _update_movie_message_locked(bot, base_name):
             if is_photo:
                 # Refresh the actual poster media as well as its caption.
                 # Editing only the caption leaves an old/fallback thumbnail in place.
-                resized_poster = None
-                for poster_url in (
-                    movie_doc.get("poster_url"),
-                    movie_doc.get("backup_poster_url")
-                ):
-                    if not poster_url:
-                        continue
-                    resized_poster = await fetch_image(
-                        poster_url,
-                        size=(1280, 720)
-                    )
-                    if resized_poster:
-                        break
-
+                artwork_url = await _get_movie_artwork(movie_doc, base_name)
+                resized_poster = await _make_channel_thumbnail(artwork_url, base_name)
                 if not resized_poster:
-                    # Never leave a photo announcement without artwork after refresh.
                     resized_poster = generate_fallback_poster(movie_doc, base_name)
 
                 media = InputMediaPhoto(
@@ -998,20 +1059,8 @@ async def _update_movie_message_locked(bot, base_name):
                 # Telegram cannot turn a text message into a photo by editing it.
                 # Upgrade legacy text-only announcements by sending the photo first,
                 # then remove the old bot message only after the new post succeeds.
-                resized_poster = None
-                for poster_url in (
-                    movie_doc.get("poster_url"),
-                    movie_doc.get("backup_poster_url")
-                ):
-                    if not poster_url:
-                        continue
-                    resized_poster = await fetch_image(
-                        poster_url,
-                        size=(1280, 720)
-                    )
-                    if resized_poster:
-                        break
-
+                artwork_url = await _get_movie_artwork(movie_doc, base_name)
+                resized_poster = await _make_channel_thumbnail(artwork_url, base_name)
                 if not resized_poster:
                     resized_poster = generate_fallback_poster(movie_doc, base_name)
 
@@ -1121,13 +1170,10 @@ async def verify_movie_post_after_send(bot, base_name):
                     changed = True
 
             # Prefer the actual uploaded media duration when available.
-            durations = [int(x.get("duration_seconds") or 0) for x in files
-                         if int(x.get("duration_seconds") or 0) > 0]
-            if durations:
-                runtime = format_uploaded_duration(max(durations))
-                if runtime and movie_doc.get("runtime") != runtime:
-                    movie_doc["runtime"] = runtime
-                    changed = True
+            before_runtime = movie_doc.get("runtime")
+            await _update_runtime_from_largest_file(movie_doc, base_name)
+            if movie_doc.get("runtime") != before_runtime:
+                changed = True
 
             # Always re-check OTT so old guessed/stale platform values are removed.
             missing = True
