@@ -385,7 +385,6 @@ async def media_handler(bot, message):
     media.caption = message.caption or ""
     # Telegram supplies the actual duration (seconds) for uploaded video/audio media.
     media.duration = getattr(media, "duration", None)
-    media.file_size = getattr(media, "file_size", 0) or 0
     success, info = await save_file(media)
     # A duplicate DB record can still be missing from the public movie post.
     # Continue for duplicate result code 0 so the announcement gets reconciled.
@@ -396,7 +395,7 @@ async def media_handler(bot, message):
         if await db.movie_update_status(bot.me.id):
             await process_and_send_update(
                 bot, media.file_name, media.caption,
-                media.duration, media.file_size
+                media.duration, getattr(media, "file_size", 0) or 0
             )
     except Exception:
         logger.exception("Error processing media")
