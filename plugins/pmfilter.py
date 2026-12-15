@@ -1905,7 +1905,7 @@ async def auto_filter(client, msg, spoll=False):
             await msg.message.delete()
 
         # Display the movie title exactly as stored in the first matching database filename.
-        database_title = re.sub(r"\\.[^.]+$", "", clean_filename(files[0].file_name)).strip() or search
+        database_title = re.sub(r"\.[^.]+$", "", clean_filename(files[0].file_name)).strip() or search
 
         key = f"{message.chat.id}-{message.id}"
         FRESH[key] = search
