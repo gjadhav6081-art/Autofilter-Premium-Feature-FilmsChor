@@ -1905,15 +1905,15 @@ async def auto_filter(client, msg, spoll=False):
             await msg.message.delete()
 
         # Display the movie title exactly as stored in the first matching database filename.
-        database_title = re.sub(r"\\.[^.]+$", "", clean_filename(files[0].file_name)).strip()
+        database_title = re.sub(r"\.[^.]+$", "", clean_filename(files[0].file_name)).strip()
         database_title = re.sub(
-            r"\\s+(?:(?:2160p|1440p|1080p|720p|540p|480p|360p|4k|8k)"
+            r"\s+(?:(?:2160p|1440p|1080p|720p|540p|480p|360p|4k|8k)"
             r"|Hindi|English|Tamil|Telugu|Malayalam|Kannada|Bengali|Marathi|Punjabi|Urdu|Gujarati"
             r"|WEB[-_. ]?DL|WEB[-_. ]?RIP|WEBRIP|BLURAY|BLU[-_. ]?RAY|BRRIP|BDRIP|HDRIP"
-            r"|HEVC|H\\.?264|H\\.?265|X264|X265|10BIT|8BIT|AAC|DDP?5?\\.?1|DD5\\.?1|DTS)"
-            r"(?:\\s+(?:Hindi|English|Tamil|Telugu|Malayalam|Kannada|Bengali|Marathi|Punjabi|Urdu|Gujarati"
+            r"|HEVC|H\.?264|H\.?265|X264|X265|10BIT|8BIT|AAC|DDP?5?\.?1|DD5\.?1|DTS)"
+            r"(?:\s+(?:Hindi|English|Tamil|Telugu|Malayalam|Kannada|Bengali|Marathi|Punjabi|Urdu|Gujarati"
             r"|WEB[-_. ]?DL|WEB[-_. ]?RIP|WEBRIP|BLURAY|BLU[-_. ]?RAY|BRRIP|BDRIP|HDRIP"
-            r"|HEVC|H\\.?264|H\\.?265|X264|X265|10BIT|8BIT|AAC|DDP?5?\\.?1|DD5\\.?1|DTS"
+            r"|HEVC|H\.?264|H\.?265|X264|X265|10BIT|8BIT|AAC|DDP?5?\.?1|DD5\.?1|DTS"
             r"|2160p|1440p|1080p|720p|540p|480p|360p|4k|8k))*$",
             "",
             database_title,
