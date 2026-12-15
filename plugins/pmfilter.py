@@ -1904,6 +1904,9 @@ async def auto_filter(client, msg, spoll=False):
             settings = await get_settings(message.chat.id)
             await msg.message.delete()
 
+        # Display the movie title exactly as stored in the first matching database filename.
+        database_title = re.sub(r"\\.[^.]+$", "", clean_filename(files[0].file_name)).strip() or search
+
         key = f"{message.chat.id}-{message.id}"
         FRESH[key] = search
         temp.GETALL[key] = files
@@ -1999,7 +2002,7 @@ async def auto_filter(client, msg, spoll=False):
         if imdb:
             cap = TEMPLATE.format(
                 query=search,
-                title=imdb['title'],
+                title=database_title,
                 votes=imdb['votes'],
                 aka=imdb["aka"],
                 seasons=imdb["seasons"],
@@ -2037,16 +2040,16 @@ async def auto_filter(client, msg, spoll=False):
             temp.IMDB_CAP[message.from_user.id] = None
             if ULTRA_FAST_MODE:
                 if settings.get('button'):
-                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
+                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{database_title}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
                 else:
-                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
+                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{database_title}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
                     for idx, file in enumerate(files, start=1):
                         cap += f"<b>\n{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}\n</a></b>"
             else:
                 if settings.get('button'):
-                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
+                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{database_title}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
                 else:
-                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
+                    cap = f"<b>🏷 ᴛɪᴛʟᴇ : <code>{database_title}</code>\n⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ \n\nYour Requested Files Are Here \n\n</b>"
 
                     for idx, file in enumerate(files, start=1):
                         cap += f"<b>\n{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}\n</a></b>"
