@@ -1464,10 +1464,13 @@ def generate_movie_message(movie_doc, base_name):
             all_ott_platforms.update(platforms)
         if file.get("tag"):
             all_tags.add(file["tag"])
-        if file.get("season") and file.get("episode"):
-            season = file.get("season")
-            episode = file.get("episode")
-            episodes_by_season[season].add(episode)
+        # Episode numbers must come from the original filename stored in the Telegram database.
+        db_filename = str(file.get("filename") or "")
+        filename_season, filename_episode = extract_season_episode(db_filename)
+        season = filename_season if filename_season is not None else file.get("season")
+        episode = filename_episode if filename_episode is not None else file.get("episode")
+        if season is not None and episode:
+            episodes_by_season[int(season)].add(str(episode))
 
     primary_tag = "#SERIES" if "#SERIES" in all_tags else "#MOVIE"
     epi_block = ""
