@@ -1525,7 +1525,7 @@ def generate_movie_message(movie_doc, base_name):
                 str(first) if first == last else f"{first}-{last}"
                 for first, last in display_intervals
             ]
-            episode_lines.append(f"S{int(season)}: {', '.join(all_ep_parts)}")
+            episode_lines.append(f"S{int(season)} {", ".join(all_ep_parts)}")
 
         epi_str = " | ".join(episode_lines)
         if epi_str:
