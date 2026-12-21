@@ -2068,7 +2068,7 @@ async def auto_filter(client, msg, spoll=False):
                         cap += f"<b>\n{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}\n</a></b>"
 
         # Keep only the movie title/year in monospace; use small-caps labels.
-        title_year_match = re.search(r"\\b(19|20)\\d{2}\\b", database_title)
+        title_year_match = re.search(r"\b(19|20)\d{2}\b", database_title)
         display_title = database_title
         if title_year_match:
             movie_name = database_title[:title_year_match.start()].strip(" -_.")
