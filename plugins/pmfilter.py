@@ -2080,8 +2080,7 @@ async def auto_filter(client, msg, spoll=False):
             f"⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} seconds</code>\n\n"
             f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n"
             f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ <a href='https://t.me/{temp.U_NAME}'>Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎</a>\n\n"
-            f"ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ\n\n"
-            f"</b>"
+            f"</b><u><b>ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ</b></u>\n\n"
         )
         if not settings.get('button'):
             for idx, file in enumerate(files, start=1):
