@@ -2089,12 +2089,12 @@ async def auto_filter(client, msg, spoll=False):
             f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : {len(files)}\n"
             f"⏰ ʀᴇsᴜʟᴛ ɪɴ : {remaining_seconds} sᴇᴄᴏɴᴅs\n\n\n"
             f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n"
-            f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ <a href='https://t.me/{temp.U_NAME}'>Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎</a>\n\n\n"
+            f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ <a href='https://t.me/{temp.U_NAME}'>Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎</a>\n\n"
             f"</b><u>ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ</u>\n\n"
         )
         if not settings.get('button'):
             for idx, file in enumerate(files, start=1):
-                display_filename = clean_filename(file.file_name).translate(small_caps_table)
+                display_filename = clean_filename(file.file_name)
                 cap += f"<b>{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {display_filename}</a></b>\n\n"
 
 
