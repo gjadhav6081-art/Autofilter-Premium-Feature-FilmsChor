@@ -2072,15 +2072,15 @@ async def auto_filter(client, msg, spoll=False):
         cap = (
             f"<b>🏷 TITLE : {database_title}\n"
             f"📦 TOTAL FILES : {len(files)}\n"
-            f"⏰ RESULT IN : {remaining_seconds} Seconds\n\n\n"
+            f"⏰ RESULT IN : {remaining_seconds} Seconds\n\n"
             f"📝 REQUESTED BY : {message.from_user.mention}\n"
-            f"⚜️ POWERED BY : ⚡ Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎\n\n\n"
-            f"<u>Your Requested Files Are Here</u>\n\n"
+            f"⚜️ POWERED BY : Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ\n\n"
+            f"Your Requested Files Are Here\n\n"
             f"</b>"
         )
         if not settings.get('button'):
             for idx, file in enumerate(files, start=1):
-                cap += f"<b>\n{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}</a></b>\n\n"
+                cap += f"<b>{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}</a></b>\n"
 
 
         sent = None
