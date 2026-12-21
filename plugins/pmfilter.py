@@ -2080,14 +2080,16 @@ async def auto_filter(client, msg, spoll=False):
         title_year_match = re.search(r"\b(19|20)\d{2}\b", database_title)
         display_title = database_title
         if title_year_match:
-            movie_name = (database_title[:title_year_match.start()] + database_title[title_year_match.end():]).strip(" -_.")
+            # Keep only the movie name and its first release year; discard
+            # everything after the year (quality, source, codec, release tags).
+            movie_name = database_title[:title_year_match.start()].strip(" -_.")
             display_title = f"{movie_name} ({title_year_match.group(0)})" if movie_name else title_year_match.group(0)
         display_title = display_title.translate(small_caps_table)
         temp.IMDB_CAP[message.from_user.id] = None
         cap = (
             f"<b>🏷 ᴛɪᴛʟᴇ : <code>{display_title}</code>\n"
             f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : {len(files)}\n"
-            f"⏰ ʀᴇsᴜʟᴛ ɪɴ : {remaining_seconds} sᴇᴄᴏɴᴅs\n\n\n"
+            f"⏰ ʀᴇsᴜʟᴛ ɪɴ : {remaining_seconds} sᴇᴄᴏɴᴅs\n\n"
             f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n"
             f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ <a href='https://t.me/{temp.U_NAME}'>Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎</a>\n\n"
             f"</b><u>ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ</u>\n\n"
