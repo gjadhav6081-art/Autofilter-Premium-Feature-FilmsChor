@@ -2067,32 +2067,21 @@ async def auto_filter(client, msg, spoll=False):
                     for idx, file in enumerate(files, start=1):
                         cap += f"<b>\n{idx}. <a href='https://telegram.me/{temp.U_NAME}?start=file_{message.chat.id}_{file.file_id}'>[{get_size(file.file_size)}] {clean_filename(file.file_name)}\n</a></b>"
 
-        # Match the reference caption: small-caps text and monospace title.
-        small_caps_table = str.maketrans({
-            "a":"ᴀ","b":"ʙ","c":"ᴄ","d":"ᴅ","e":"ᴇ","f":"ꜰ","g":"ɢ","h":"ʜ",
-            "i":"ɪ","j":"ᴊ","k":"ᴋ","l":"ʟ","m":"ᴍ","n":"ɴ","o":"ᴏ","p":"ᴘ",
-            "q":"ǫ","r":"ʀ","s":"s","t":"ᴛ","u":"ᴜ","v":"ᴠ","w":"ᴡ","x":"x",
-            "y":"ʏ","z":"ᴢ","A":"ᴀ","B":"ʙ","C":"ᴄ","D":"ᴅ","E":"ᴇ","F":"ꜰ",
-            "G":"ɢ","H":"ʜ","I":"ɪ","J":"ᴊ","K":"ᴋ","L":"ʟ","M":"ᴍ","N":"ɴ",
-            "O":"ᴏ","P":"ᴘ","Q":"ǫ","R":"ʀ","S":"s","T":"ᴛ","U":"ᴜ","V":"ᴠ",
-            "W":"ᴡ","X":"x","Y":"ʏ","Z":"ᴢ"
-        })
-        title_year_match = re.search(r"\b(19|20)\d{2}\b", database_title)
+        # Keep only the movie title/year in monospace; use small-caps labels.
+        title_year_match = re.search(r"\\b(19|20)\\d{2}\\b", database_title)
         display_title = database_title
         if title_year_match:
-            # Keep only the movie name and its first release year; discard
-            # everything after the year (quality, source, codec, release tags).
             movie_name = database_title[:title_year_match.start()].strip(" -_.")
-            display_title = f"{movie_name} ({title_year_match.group(0)})" if movie_name else title_year_match.group(0)
-        display_title = display_title.translate(small_caps_table)
+            display_title = f"{movie_name} {title_year_match.group(0)}" if movie_name else title_year_match.group(0)
         temp.IMDB_CAP[message.from_user.id] = None
         cap = (
             f"<b>🏷 ᴛɪᴛʟᴇ : <code>{display_title}</code>\n"
-            f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : {len(files)}\n"
-            f"⏰ ʀᴇsᴜʟᴛ ɪɴ : {remaining_seconds} sᴇᴄᴏɴᴅs\n\n"
+            f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : <code>{len(files)}</code>\n"
+            f"⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} seconds</code>\n\n"
             f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {message.from_user.mention}\n"
             f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ <a href='https://t.me/{temp.U_NAME}'>Fɪʟᴍs Cʜᴏʀ Sᴇᴀʀᴄʜ Bᴏᴛ 🔎</a>\n\n"
-            f"</b><u>ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ</u>\n\n"
+            f"ʏᴏᴜʀ ʀᴇǫᴜᴇsᴛᴇᴅ ꜰɪʟᴇs ᴀʀᴇ ʜᴇʀᴇ\n\n"
+            f"</b>"
         )
         if not settings.get('button'):
             for idx, file in enumerate(files, start=1):
