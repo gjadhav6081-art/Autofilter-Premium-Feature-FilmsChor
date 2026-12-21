@@ -223,6 +223,7 @@ BAD_WORDS = {
     "com",
     "hdmoive4",
     "HDHub4",
+    "HDHub",
     
 } # Set of bad words to filter out
    
