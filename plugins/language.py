@@ -124,8 +124,7 @@ async def _send_language_home(client, message, user, language):
         [InlineKeyboardButton(f"✧ {lang[4]} ✧", callback_data="channel"),
          InlineKeyboardButton(f"✧ {lang[5]} ✧", callback_data="ɢʀᴏᴜᴘ")],
         [InlineKeyboardButton(f"✧ {lang[6]} ✧", callback_data="help")],
-        [InlineKeyboardButton(f"✧ {lang[8]} ✧", callback_data="topsearch"),
-         InlineKeyboardButton(f"✧ {lang[9]} ✧", callback_data="premium_info")],
+        [InlineKeyboardButton(f"✧ {lang[9]} ✧", callback_data="premium_info")],
         [InlineKeyboardButton(f"🌐 {lang[10]}", callback_data="lang:change")]
     ]
     if user.id in ADMINS:
@@ -149,8 +148,7 @@ async def _edit_language_home(client, message, user, language):
         [InlineKeyboardButton(f"✧ {lang[4]} ✧", callback_data="channel"),
          InlineKeyboardButton(f"✧ {lang[5]} ✧", callback_data="ɢʀᴏᴜᴘ")],
         [InlineKeyboardButton(f"✧ {lang[6]} ✧", callback_data="help")],
-        [InlineKeyboardButton(f"✧ {lang[8]} ✧", callback_data="topsearch"),
-         InlineKeyboardButton(f"✧ {lang[9]} ✧", callback_data="premium_info")],
+        [InlineKeyboardButton(f"✧ {lang[9]} ✧", callback_data="premium_info")],
         [InlineKeyboardButton(f"🌐 {lang[10]}", callback_data="lang:change")]
     ]
     if user.id in ADMINS:
